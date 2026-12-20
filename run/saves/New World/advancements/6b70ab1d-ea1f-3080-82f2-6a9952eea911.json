@@ -1,0 +1,21 @@
+{
+  "minecraft:recipes/decorations/crafting_table": {
+    "criteria": {
+      "unlock_right_away": "2026-12-21 00:12:38 +0100"
+    },
+    "done": true
+  },
+  "minecraft:adventure/adventuring_time": {
+    "criteria": {
+      "minecraft:badlands": "2026-12-21 00:16:04 +0100",
+      "minecraft:savanna_plateau": "2026-12-21 00:20:16 +0100",
+      "minecraft:stony_peaks": "2026-12-21 00:20:27 +0100",
+      "minecraft:forest": "2026-12-21 00:16:20 +0100",
+      "minecraft:river": "2026-12-21 00:12:56 +0100",
+      "minecraft:savanna": "2026-12-21 00:12:38 +0100",
+      "minecraft:plains": "2026-12-21 00:12:52 +0100"
+    },
+    "done": false
+  },
+  "DataVersion": 4671
+}

@@ -1,0 +1,16 @@
+{
+  "theme": "liquid",
+  "smoothFont": true,
+  "menuAnimation": true,
+  "glassQuality": 1,
+  "fpsEnabled": true,
+  "fpsX": 8,
+  "fpsY": 8,
+  "fpsBackground": true,
+  "fpsColorByValue": true,
+  "cpsEnabled": true,
+  "cpsX": 8,
+  "cpsY": 29,
+  "cpsBackground": true,
+  "cpsShowRight": true
+}

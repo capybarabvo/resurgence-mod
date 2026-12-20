@@ -394,7 +394,8 @@ public final class Draw {
                             }
                         }
                     }
-                    al = Math.round(hit * 255f / (ss * ss));
+                    // Edge coverage is snapped to 6 levels: the eye can't tell, and equal neighbours merge into fewer fills.
+                    al = Math.round(hit * 5f / (ss * ss)) * 51;
                 }
                 if (al != cur) {
                     if (cur > 0) {

@@ -36,18 +36,45 @@ final class Raster {
 
     /**
      * Cached geometry of one corner. {@code merged} = {row0, row1, x0, x1, alpha} with consecutive identical
-     * rows joined into one rectangle (far fewer fills per frame). {@code chunks}/{@code normals} are only
-     * built for rings that are drawn with a Light: {row, x0, x1, alpha} pieces of at most 4 px and the
-     * unit edge normal of each piece, so no square root is needed while drawing.
+     * rows joined into one rectangle (far fewer fills per frame). {@code lit} is only built for rings that
+     * are drawn with a Light: {row0, row1, x0, x1, alpha, bucket} pieces whose edge normal falls in the same
+     * light bucket (see NB), joined across rows like {@code merged}. {@code gaps} is only built for filled
+     * shapes: {row0, row1} pairs of corner rows whose solid part does not reach the straight middle.
      */
     private static final class Corner {
         final int[] merged;
-        int[] chunks;
-        float[] normals;
+        int[] lit;
+        int[] gaps;
 
         Corner(int[] merged) {
             this.merged = merged;
         }
+    }
+
+    /**
+     * Light buckets per quarter turn of the edge normal. The lit rim is thin and translucent, so a brightness
+     * step of at most about 12% between neighbouring pieces is not visible, and equal pieces can be merged.
+     */
+    private static final int NB = 8;
+    private static final float[] BNX = new float[NB];
+    private static final float[] BNY = new float[NB];
+
+    static {
+        for (int b = 0; b < NB; b++) {
+            double phi = (b + 0.5) / NB * Math.PI / 2; // 0 = normal points left, PI/2 = points up
+            BNX[b] = (float) -Math.cos(phi);
+            BNY[b] = (float) -Math.sin(phi);
+        }
+    }
+
+    private static int bucket(int px, int row, int r) {
+        float nx = Math.min(px + 0.5f - r, 0f);
+        float ny = Math.min(row + 0.5f - r, 0f);
+        if (nx == 0f && ny == 0f) {
+            return NB - 1;
+        }
+        double phi = Math.atan2(-ny, -nx);
+        return Math.min(NB - 1, (int) (phi / (Math.PI / 2) * NB));
     }
 
     private static final Map<Long, Corner> FILL = new HashMap<>();
@@ -191,46 +218,86 @@ final class Raster {
     private static Corner lit(int r, double t, int mode) {
         long key = key(r, t, mode);
         Corner c = corner(RING, r, t, true, mode);
-        if (c.chunks == null) {
+        if (c.lit == null) {
             int[] raw = RAW.get((1L << 62) | key);
             if (raw == null) {
                 raw = build(r, t, true, mode);
             }
-            // The light changes slowly along a big corner, so large radii use longer pieces (fewer fills).
-            final int step = Math.max(4, r / 6);
-            int[] ch = new int[raw.length * 2];
-            float[] nm = new float[raw.length];
+            int[] out = new int[Math.max(12, raw.length * 3 / 2)];
             int n = 0;
-            int m = 0;
             for (int i = 0; i < raw.length; i += 4) {
                 int row = raw[i];
                 int x0 = raw[i + 1];
                 int x1 = raw[i + 2];
                 int a = raw[i + 3];
-                for (int cx = x0; cx < x1; cx += step) {
-                    int ce = Math.min(x1, cx + step);
-                    float nx = Math.min((cx + ce) / 2f - r, 0f);
-                    float ny = Math.min(row + 0.5f - r, 0f);
-                    if (nx == 0f && ny == 0f) {
-                        ny = -1f;
+                int cx = x0;
+                while (cx < x1) {
+                    int b = bucket(cx, row, r);
+                    int ce = cx + 1;
+                    while (ce < x1 && bucket(ce, row, r) == b) {
+                        ce++;
                     }
-                    float len = (float) Math.sqrt(nx * nx + ny * ny);
-                    if (n + 4 > ch.length) {
-                        ch = java.util.Arrays.copyOf(ch, ch.length * 2);
-                        nm = java.util.Arrays.copyOf(nm, nm.length * 2);
+                    boolean joined = false;
+                    for (int j = n - 6; j >= 0; j -= 6) {
+                        if (out[j + 1] == row && out[j + 2] == cx && out[j + 3] == ce
+                                && out[j + 4] == a && out[j + 5] == b) {
+                            out[j + 1] = row + 1;
+                            joined = true;
+                            break;
+                        }
                     }
-                    ch[n++] = row;
-                    ch[n++] = cx;
-                    ch[n++] = ce;
-                    ch[n++] = a;
-                    nm[m++] = nx / len;
-                    nm[m++] = ny / len;
+                    if (!joined) {
+                        if (n + 6 > out.length) {
+                            out = java.util.Arrays.copyOf(out, out.length * 2);
+                        }
+                        out[n++] = row;
+                        out[n++] = row + 1;
+                        out[n++] = cx;
+                        out[n++] = ce;
+                        out[n++] = a;
+                        out[n++] = b;
+                    }
+                    cx = ce;
                 }
             }
-            c.chunks = java.util.Arrays.copyOf(ch, n);
-            c.normals = java.util.Arrays.copyOf(nm, m);
+            c.lit = java.util.Arrays.copyOf(out, n);
         }
         return c;
+    }
+
+    /** Corner rows (0..r-1) whose solid part does not reach the straight middle; see fillRound. */
+    private static int[] gaps(Corner cn, int r) {
+        if (cn.gaps == null) {
+            boolean[] solid = new boolean[r];
+            int[] runs = cn.merged;
+            for (int i = 0; i < runs.length; i += 5) {
+                if (runs[i + 3] == r && runs[i + 4] == 255) {
+                    for (int row = runs[i]; row < runs[i + 1]; row++) {
+                        solid[row] = true;
+                    }
+                }
+            }
+            int[] g = new int[8];
+            int n = 0;
+            int row = 0;
+            while (row < r) {
+                if (solid[row]) {
+                    row++;
+                    continue;
+                }
+                int g0 = row;
+                while (row < r && !solid[row]) {
+                    row++;
+                }
+                if (n + 2 > g.length) {
+                    g = java.util.Arrays.copyOf(g, g.length * 2);
+                }
+                g[n++] = g0;
+                g[n++] = row;
+            }
+            cn.gaps = java.util.Arrays.copyOf(g, n);
+        }
+        return cn.gaps;
     }
 
     // ------------------------------------------------------------------ public shapes
@@ -245,12 +312,20 @@ final class Raster {
             s.fill(x, y, x + w, y + h, argb);
             return;
         }
-        int[] runs = corner(FILL, r, 0, false, 0).merged;
+        Corner cn = corner(FILL, r, 0, false, 0);
+        int[] runs = cn.merged;
         for (int i = 0; i < runs.length; i += 5) {
             int r0 = runs[i];
             int r1 = runs[i + 1];
             int x0 = runs[i + 2];
             int x1 = runs[i + 3];
+            if (x1 == r && runs[i + 4] == 255) {
+                // The solid part reaches the straight middle, so left corner, middle and right corner
+                // are one span (top and bottom): half the fills, same pixels.
+                s.fill(x + x0, y + r0, x + w - x0, y + r1, argb);
+                s.fill(x + x0, y + h - r1, x + w - x0, y + h - r0, argb);
+                continue;
+            }
             int c = runs[i + 4] == 255 ? argb : scaleAlpha(argb, runs[i + 4] / 255f);
             if ((c >>> 24) == 0) {
                 continue;
@@ -261,11 +336,15 @@ final class Raster {
             s.fill(x + w - x1, y + h - r1, x + w - x0, y + h - r0, c);
         }
         if (w > 2 * r) {
-            s.fill(x + r, y, x + w - r, y + h, argb);
+            // middle of the corner rows that have no full-width span (rare: tiny radii)
+            int[] g = gaps(cn, r);
+            for (int i = 0; i < g.length; i += 2) {
+                s.fill(x + r, y + g[i], x + w - r, y + g[i + 1], argb);
+                s.fill(x + r, y + h - g[i + 1], x + w - r, y + h - g[i], argb);
+            }
         }
         if (h > 2 * r) {
-            s.fill(x, y + r, x + r, y + h - r, argb);
-            s.fill(x + w - r, y + r, x + w, y + h - r, argb);
+            s.fill(x, y + r, x + w, y + h - r, argb);
         }
     }
 
@@ -321,16 +400,15 @@ final class Raster {
             return;
         }
 
-        Corner cn = lit(r, t, mode);
-        int[] ch = cn.chunks;
-        float[] nm = cn.normals;
-        for (int i = 0, k = 0; i < ch.length; i += 4, k += 2) {
-            int row = ch[i];
-            int cx = ch[i + 1];
-            int ce = ch[i + 2];
-            float a = ch[i + 3] / 255f;
-            float nx = nm[k];
-            float ny = nm[k + 1];
+        int[] lp = lit(r, t, mode).lit;
+        for (int i = 0; i < lp.length; i += 6) {
+            int r0 = lp[i];
+            int r1 = lp[i + 1];
+            int x0 = lp[i + 2];
+            int x1 = lp[i + 3];
+            float a = lp[i + 4] / 255f;
+            float nx = BNX[lp[i + 5]];
+            float ny = BNY[lp[i + 5]];
             for (int q = 0; q < 4; q++) {
                 boolean fx = (q & 1) != 0;
                 boolean fy = (q & 2) != 0;
@@ -338,10 +416,8 @@ final class Raster {
                 if ((c >>> 24) == 0) {
                     continue;
                 }
-                int px0 = fx ? x + w - ce : x + cx;
-                int px1 = fx ? x + w - cx : x + ce;
-                int py = fy ? y + h - 1 - row : y + row;
-                s.fill(px0, py, px1, py + 1, c);
+                s.fill(fx ? x + w - x1 : x + x0, fy ? y + h - r1 : y + r0,
+                        fx ? x + w - x0 : x + x1, fy ? y + h - r0 : y + r1, c);
             }
         }
     }
