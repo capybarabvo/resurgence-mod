@@ -1,40 +1,39 @@
-# gradle
-
+# Gradle
 .gradle/
 build/
+**/build/
 out/
-classes/
 
-# eclipse
-
-*.launch
-
-# idea
-
+# IDE
 .idea/
-*.iml
-*.ipr
-*.iws
-
-# vscode
-
-.settings/
 .vscode/
-bin/
-.classpath
-.project
+*.iml
 
-# macos
+# Java
+*.class
+*.log
 
-*.DS_Store
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
 
-# fabric
+# Temporary files
+*.tmp
+*.bak
+*.old
+*.orig
+*.swp
+*.patch
 
-run/
+# Performance harness generated output
+perf-harness/out/
+perf-harness/*.class
 
-# java
-
-hs_err_*.log
-replay_*.log
-*.hprof
-*.jfr
+# Local configs and secrets
+.env
+.env.*
+!.env.example
+*.local
+secrets/
+credentials/
