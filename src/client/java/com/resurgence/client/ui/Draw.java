@@ -361,7 +361,7 @@ public final class Draw {
         float s = scale();
         begin(g, s);
         Raster.shadow(SINK, px(x, s), px(y + offsetY, s), px(w, s), px(h, s), px(r, s),
-                px(spread, s), strength * Math.min(1f, alpha), 0x000000, quality() == 1);
+                px(spread, s), strength * Math.min(1f, alpha), 0x000000, quality() >= 1);
         end(g);
     }
 

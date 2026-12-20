@@ -673,7 +673,6 @@ public class MenuScreen extends Screen {
             int kx = on ? tx + TRACK_W - 1 - knobW : tx + 1;
             if (t.glass() && Draw.quality() >= 1) {
                 Draw.rim(g, tx, ty, TRACK_W, TRACK_H, TRACK_H / 2, 0x50FFFFFF, 0.75f);
-                Draw.shadow(g, kx, ty + 1, knobW, knobH, knobH / 2, 3f, 0.35f, 1f);
             }
             Draw.roundRect(g, kx, ty + 1, knobW, knobH, knobH / 2, t.knob());
         } else {
@@ -821,3 +820,4 @@ public class MenuScreen extends Screen {
         return false;
     }
 }
+ 
