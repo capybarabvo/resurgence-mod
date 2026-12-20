@@ -1,5 +1,6 @@
 package com.resurgence.client.ui;
 
+import com.resurgence.client.Config;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -138,8 +139,89 @@ public final class Draw {
         g.fillGradient(x1, y1, x2, y2, a(from), a(to));
     }
 
+    // ------------------------------------------------------------------ text caches
+    // The menu draws and measures the same labels every frame. Building a styled Component for each one
+    // (copy + style) 60+ times per second was pure garbage, so styled text and widths are cached.
+
+    private static final Map<String, Component> STYLED = new HashMap<>();
+    private static final Map<String, Integer> WIDTHS = new HashMap<>();
+    private static final Map<String, String> FITS = new HashMap<>();
+    private static boolean cachedSmooth;
+    private static Font cachedFont;
+
+    private static void syncCaches(Font font) {
+        boolean smooth = UiFont.enabled();
+        if (smooth != cachedSmooth || font != cachedFont) {
+            clearTextCache();
+            cachedSmooth = smooth;
+            cachedFont = font;
+        }
+    }
+
+    /** Forget cached text and widths (menu opened, resources reloaded, font setting changed). */
+    public static void clearTextCache() {
+        STYLED.clear();
+        WIDTHS.clear();
+        FITS.clear();
+    }
+
+    private static Component styled(String s) {
+        Component c = STYLED.get(s);
+        if (c == null) {
+            if (STYLED.size() > 2048) {
+                STYLED.clear();
+            }
+            c = UiFont.apply(Component.literal(s));
+            STYLED.put(s, c);
+        }
+        return c;
+    }
+
     public static void string(GuiGraphics g, Font font, String s, int x, int y, int color) {
-        string(g, font, Component.literal(s), x, y, color);
+        if (skipText) {
+            return;
+        }
+        int c = a(color);
+        if ((c >>> 24) < 4) {
+            return; // Minecraft treats very low alpha as opaque, so skip instead
+        }
+        syncCaches(font);
+        g.drawString(font, styled(s), x, y, c, false);
+    }
+
+    /**
+     * Shortens a string with "..." so it is at most maxW wide (as really drawn). The text of a long label
+     * used to run out of its card or over the toggle next to it.
+     */
+    public static String fit(Font font, String s, int maxW) {
+        if (maxW <= 0) {
+            return "";
+        }
+        if (width(font, s) <= maxW) {
+            return s;
+        }
+        String key = maxW + "\u0000" + s;
+        String hit = FITS.get(key);
+        if (hit != null) {
+            return hit;
+        }
+        int lo = 0;
+        int hi = s.length();
+        while (lo < hi) {
+            int mid = (lo + hi + 1) >>> 1;
+            String t = s.substring(0, mid).stripTrailing() + "...";
+            if (font.width(UiFont.apply(Component.literal(t))) <= maxW) {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        String out = lo == 0 ? "" : s.substring(0, lo).stripTrailing() + "...";
+        if (FITS.size() > 512) {
+            FITS.clear();
+        }
+        FITS.put(key, out);
+        return out;
     }
 
     public static void string(GuiGraphics g, Font font, Component s, int x, int y, int color) {
@@ -155,7 +237,16 @@ public final class Draw {
 
     /** Width of a menu string as it is really drawn (smooth font or vanilla font). */
     public static int width(Font font, String s) {
-        return font.width(UiFont.apply(Component.literal(s)));
+        syncCaches(font);
+        Integer w = WIDTHS.get(s);
+        if (w == null) {
+            if (WIDTHS.size() > 4096) {
+                WIDTHS.clear();
+            }
+            w = font.width(styled(s));
+            WIDTHS.put(s, w);
+        }
+        return w;
     }
 
     public static int width(Font font, Component c) {
@@ -189,6 +280,16 @@ public final class Draw {
         float opp = d < 0 ? d * d : 0;
         return 0.28f + 0.72f * spec + 0.30f * opp;
     };
+
+    /** Liquid Glass quality from the config: 0 low, 1 balanced, 2 high. */
+    public static int quality() {
+        return Math.max(0, Math.min(2, Config.get().glassQuality));
+    }
+
+    /** Rings of at least 2 physical pixels do not need an anti-aliased inner edge (outside the high quality). */
+    private static int ringMode(float t) {
+        return (quality() < 2 && t >= 2f) ? Raster.HARD_INNER : 0;
+    }
 
     private static float scale() {
         return Math.max(1f, (float) Minecraft.getInstance().getWindow().getGuiScale());
@@ -232,8 +333,9 @@ public final class Draw {
             return;
         }
         float s = scale();
+        float t = Math.max(1f, thickness * s);
         begin(g, s);
-        Raster.ring(SINK, px(x, s), px(y, s), px(w, s), px(h, s), px(r, s), Math.max(1f, thickness * s), color, null);
+        Raster.ring(SINK, px(x, s), px(y, s), px(w, s), px(h, s), px(r, s), t, color, null, ringMode(t));
         end(g);
     }
 
@@ -244,21 +346,22 @@ public final class Draw {
             return;
         }
         float s = scale();
+        float t = Math.max(1f, thickness * s);
         begin(g, s);
-        Raster.ring(SINK, px(x, s), px(y, s), px(w, s), px(h, s), px(r, s), Math.max(1f, thickness * s), color, RIM);
+        Raster.ring(SINK, px(x, s), px(y, s), px(w, s), px(h, s), px(r, s), t, color, RIM, ringMode(t));
         end(g);
     }
 
     /** Soft shadow around a shape (nothing is drawn under the shape itself). */
     public static void shadow(GuiGraphics g, int x, int y, int w, int h, int r,
                               float spread, float strength, float offsetY) {
-        if (skipText || alpha <= 0f) {
-            return; // the faint trailing copies of the open animation don't need a shadow
+        if (skipText || alpha <= 0f || quality() == 0) {
+            return; // the faint trailing copies of the open animation (and the low quality) have no shadow
         }
         float s = scale();
         begin(g, s);
         Raster.shadow(SINK, px(x, s), px(y + offsetY, s), px(w, s), px(h, s), px(r, s),
-                px(spread, s), strength * Math.min(1f, alpha), 0x000000);
+                px(spread, s), strength * Math.min(1f, alpha), 0x000000, quality() == 1);
         end(g);
     }
 
@@ -266,7 +369,7 @@ public final class Draw {
 
     private static final Map<Icon, Map<Integer, int[]>> ICONS = new IdentityHashMap<>();
 
-    /** Runs {row, x0, x1, alpha} of an icon at the given integer pixel scale (computed once). */
+    /** Runs {row0, row1, x0, x1, alpha} of an icon at the given integer pixel scale (computed once). */
     private static int[] runsOf(Icon icon, int is) {
         Map<Integer, int[]> byScale = ICONS.computeIfAbsent(icon, k -> new HashMap<>());
         int[] cached = byScale.get(is);
@@ -308,7 +411,7 @@ public final class Draw {
                 }
             }
         }
-        int[] runs = Arrays.copyOf(out, n);
+        int[] runs = Raster.mergeRows(Arrays.copyOf(out, n)); // {row0, row1, x0, x1, alpha}
         byScale.put(is, runs);
         return runs;
     }
@@ -325,10 +428,10 @@ public final class Draw {
         int ox = px(x, s);
         int oy = px(y, s);
         begin(g, s);
-        for (int i = 0; i < runs.length; i += 4) {
-            int c = runs[i + 3] == 255 ? color : Raster.scaleAlpha(color, runs[i + 3] / 255f);
+        for (int i = 0; i < runs.length; i += 5) {
+            int c = runs[i + 4] == 255 ? color : Raster.scaleAlpha(color, runs[i + 4] / 255f);
             if ((c >>> 24) != 0) {
-                g.fill(ox + runs[i + 1], oy + runs[i], ox + runs[i + 2], oy + runs[i] + 1, c);
+                g.fill(ox + runs[i + 2], oy + runs[i], ox + runs[i + 3], oy + runs[i + 1], c);
             }
         }
         end(g);

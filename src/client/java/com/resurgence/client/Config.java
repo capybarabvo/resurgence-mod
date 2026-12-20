@@ -17,6 +17,13 @@ public final class Config {
     public String theme = "default";
     /** Smooth TrueType font in the client menu (false = Minecraft's pixel font). */
     public boolean smoothFont = true;
+    /** Open animation of the menu (false = the menu simply appears; useful on slow PCs). */
+    public boolean menuAnimation = true;
+    /**
+     * Cost of the Liquid Glass theme: 0 = low (no shadow, almost no borders), 1 = balanced (default,
+     * cheaper shadow and borders), 2 = high (full effects, about twice as many rectangles to draw).
+     */
+    public int glassQuality = 1;
 
     // FPS module
     public boolean fpsEnabled = true;
@@ -78,6 +85,7 @@ public final class Config {
         if (instance.theme == null) {
             instance.theme = "default";
         }
+        instance.glassQuality = Math.max(0, Math.min(2, instance.glassQuality));
         instance.fpsX = clamp(instance.fpsX);
         instance.fpsY = clamp(instance.fpsY);
         instance.cpsX = clamp(instance.cpsX);

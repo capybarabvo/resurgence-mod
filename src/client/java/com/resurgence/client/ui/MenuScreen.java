@@ -229,6 +229,7 @@ public class MenuScreen extends Screen {
 
     @Override
     protected void init() {
+        Draw.clearTextCache(); // fresh widths after a resize or a resource/font reload
         pw = Math.min(this.width - 16, 760);
         ph = Math.min(this.height - 16, 420);
         px = (this.width - pw) / 2;
@@ -249,7 +250,7 @@ public class MenuScreen extends Screen {
         searchW = Math.min(SEARCH_W, bodyW + 6);
         searchX = bodyX + bodyW + 6 - searchW;
         searchY = py + TOP_Y;
-        resetW = this.font.width(SmallCaps.of("Reset")) + 20;
+        resetW = Draw.width(this.font, SmallCaps.display("Reset")) + 20; // measured with the font it is drawn in
         resetX = searchX - RESET_GAP - resetW;
 
         // One renderable draws the whole look. Buttons below are invisible click areas.
@@ -410,7 +411,7 @@ public class MenuScreen extends Screen {
      */
     private void drawAnimated(GuiGraphics g, int mx, int my) {
         float p = progress();
-        if (p >= 1f) {
+        if (p >= 1f || !Config.get().menuAnimation) {
             drawAll(g, mx, my);
             return;
         }
@@ -419,8 +420,8 @@ public class MenuScreen extends Screen {
         try {
             for (int i = GHOSTS; i >= 0; i--) { // oldest copy first, the real one last (on top)
                 float gp = p - i * GHOST_LAG;
-                if (gp < 0f) {
-                    continue;
+                if (gp < 0f || (i > 0 && Draw.quality() == 0)) {
+                    continue; // the low quality has no trailing copies
                 }
                 float e = ease(gp);
                 float weight = (i == 0) ? 1f : GHOST_WEIGHT * (1f - (float) i / (GHOSTS + 1));
@@ -434,7 +435,11 @@ public class MenuScreen extends Screen {
                 pose.translate((float) ccx, ccy + dy);
                 pose.scale(scale, scale);
                 pose.translate((float) -ccx, (float) -ccy);
-                drawAll(g, mx, my);
+                if (i == 0) {
+                    drawAll(g, mx, my);
+                } else {
+                    drawGhost(g);
+                }
                 pose.popMatrix();
             }
         } finally {
@@ -444,6 +449,16 @@ public class MenuScreen extends Screen {
     }
 
     // ------------------------------------------------------------------ drawing
+
+    /**
+     * Trailing copy of the open animation: only the two big surfaces. A full copy is thousands of
+     * rectangles, and the faint smear behind the movement does not need the cards, rims and shadow.
+     */
+    private void drawGhost(GuiGraphics g) {
+        Theme t = Theme.byId(Config.get().theme);
+        Draw.roundRect(g, px, py, pw, ph, PANEL_R, t.panelBg());
+        Draw.roundRect(g, sx, sy, sw, sh, SIDEBAR_R, t.sidebarBg());
+    }
 
     private void drawAll(GuiGraphics g, int mx, int my) {
         Theme t = Theme.byId(Config.get().theme);
@@ -462,7 +477,9 @@ public class MenuScreen extends Screen {
     /** Neutral border of a surface: lit glass edge on the glass theme, thin smooth line on the others. */
     private static void border(GuiGraphics g, Theme t, int x, int y, int w, int h, int r, int color) {
         if (t.glass()) {
-            Draw.rim(g, x, y, w, h, r, color, 0.9f);
+            if (Draw.quality() > 0) { // the low quality keeps only the border of the main panel
+                Draw.rim(g, x, y, w, h, r, color, 0.9f);
+            }
         } else {
             Draw.roundOutline(g, x, y, w, h, r, color);
         }
@@ -477,7 +494,9 @@ public class MenuScreen extends Screen {
         if (t.glass()) {
             Draw.gradient(g, px + PANEL_R, py + 1, px + pw - PANEL_R, py + 26, 0x26FFFFFF, 0x00FFFFFF);
             Draw.rim(g, px, py, pw, ph, PANEL_R, t.panelBorder(), 1.0f);
-            Draw.rim(g, px + 1, py + 1, pw - 2, ph - 2, PANEL_R - 1, 0x30FFFFFF, 0.75f); // fresnel glow
+            if (Draw.quality() >= 2) {
+                Draw.rim(g, px + 1, py + 1, pw - 2, ph - 2, PANEL_R - 1, 0x30FFFFFF, 0.75f); // fresnel glow
+            }
         } else {
             Draw.roundOutline(g, px, py, pw, ph, PANEL_R, t.panelBorder());
         }
@@ -504,7 +523,7 @@ public class MenuScreen extends Screen {
         int w = sw - SIDEBAR_PAD * 2;
         if (selected) {
             Draw.roundRect(g, x, y, w, ITEM_H, 6, t.itemSelected());
-            if (t.glass()) {
+            if (t.glass() && Draw.quality() >= 2) {
                 Draw.rim(g, x, y, w, ITEM_H, 6, 0x60FFFFFF, 0.9f);
             }
         } else if (Draw.in(mx, my, x, y, w, ITEM_H)) {
@@ -512,7 +531,7 @@ public class MenuScreen extends Screen {
         }
         int color = selected ? t.itemSelectedText() : t.text();
         Draw.icon(g, x + 8, y + 5, color, icon);
-        text(g, label, x + 8 + 11 + 7, y + 6, color);
+        textFit(g, label, x + 8 + 11 + 7, y + 6, color, w - (8 + 11 + 7) - 6);
     }
 
     private void drawTopRight(GuiGraphics g, Theme t, int mx, int my) {
@@ -566,7 +585,7 @@ public class MenuScreen extends Screen {
             Draw.roundOutline(g, x, y, w, MOD_H, CARD_R, on ? ON_BORDER : OFF_BORDER);
 
             Draw.icon(g, x + 10, y + (MOD_H - 11) / 2, t.muted(), m.icon());
-            text(g, m.name(), x + 10 + 11 + 8, y + (MOD_H - 8) / 2, t.text());
+            textFit(g, m.name(), x + 10 + 11 + 8, y + (MOD_H - 8) / 2, t.text(), w - (10 + 11 + 8) - GEAR_W - 4);
 
             Draw.fill(g, x + w - GEAR_W, y + 6, x + w - GEAR_W + 1, y + MOD_H - 6, t.divider());
             Draw.icon(g, x + w - GEAR_W + (GEAR_W - 11) / 2, y + (MOD_H - 11) / 2, t.text(), Draw.GEAR);
@@ -597,8 +616,8 @@ public class MenuScreen extends Screen {
         Component c = Component.literal(SmallCaps.display(title)).withStyle(ChatFormatting.BOLD);
         scaledText(g, c, bodyX, hy, 1.7f, t.text());
         int titleW = (int) (Draw.width(this.font, c) * 1.7f);
-        text(g, "By Resurgence", bodyX + titleW + 8, hy + 7, t.muted());
-        text(g, desc, bodyX, hy + 21, t.muted());
+        text(g, "By Resurgence", bodyX + titleW + 8, hy + 5, t.muted()); // same baseline as the big title
+        textFit(g, desc, bodyX, hy + 21, t.muted(), bodyW);
 
         for (CardBox cb : cards) {
             card(g, t, bodyX, cb.y(), bodyW, cb.h());
@@ -641,8 +660,9 @@ public class MenuScreen extends Screen {
             if (mouseInBody && Draw.in(mx, my, x, y, w, h)) {
                 Draw.fill(g, x + 3, y + 1, x + w - 3, y + h - 1, 0x0CFFFFFF);
             }
-            text(g, e.label(), x + 12, y + 9, t.text());
-            text(g, e.desc(), x + 12, y + 22, t.muted());
+            int textW = w - 12 - TRACK_W - 12 - 10;
+            textFit(g, e.label(), x + 12, y + 9, t.text(), textW);
+            textFit(g, e.desc(), x + 12, y + 22, t.muted(), textW);
 
             boolean on = e.getB().getAsBoolean();
             int tx = x + w - 12 - TRACK_W;
@@ -651,15 +671,15 @@ public class MenuScreen extends Screen {
             int knobW = 16;
             int knobH = TRACK_H - 2;
             int kx = on ? tx + TRACK_W - 1 - knobW : tx + 1;
-            if (t.glass()) {
+            if (t.glass() && Draw.quality() >= 1) {
                 Draw.rim(g, tx, ty, TRACK_W, TRACK_H, TRACK_H / 2, 0x50FFFFFF, 0.75f);
                 Draw.shadow(g, kx, ty + 1, knobW, knobH, knobH / 2, 3f, 0.35f, 1f);
             }
             Draw.roundRect(g, kx, ty + 1, knobW, knobH, knobH / 2, t.knob());
         } else {
-            text(g, e.label(), x + 12, y + 10, t.text());
             int plusX = x + w - 12 - 14;
             int minusX = plusX - 56;
+            textFit(g, e.label(), x + 12, y + 10, t.text(), minusX - (x + 12) - 8);
             circleButton(g, t, mx, my, mouseInBody, minusX, y + 7, false);
             circleButton(g, t, mx, my, mouseInBody, plusX, y + 7, true);
             ctext(g, Integer.toString(e.getI().getAsInt()), minusX + 14 + 21, y + 10, t.text());
@@ -699,7 +719,7 @@ public class MenuScreen extends Screen {
             preview(g, th, x + 7, ty + 7, tw - 14, 58);
             Draw.string(g, this.font, Component.literal(SmallCaps.display(th.name())).withStyle(ChatFormatting.BOLD),
                     x + 9, ty + 73, t.text());
-            text(g, th.description(), x + 9, ty + 87, t.muted());
+            textFit(g, th.description(), x + 9, ty + 87, t.muted(), tw - 18);
         }
     }
 
@@ -736,6 +756,11 @@ public class MenuScreen extends Screen {
 
     private void text(GuiGraphics g, String s, int x, int y, int color) {
         Draw.string(g, this.font, SmallCaps.display(s), x, y, color);
+    }
+
+    /** Like text(), but cut with "..." when it is wider than maxW. */
+    private void textFit(GuiGraphics g, String s, int x, int y, int color, int maxW) {
+        Draw.string(g, this.font, Draw.fit(this.font, SmallCaps.display(s), maxW), x, y, color);
     }
 
     private void ctext(GuiGraphics g, String s, int centerX, int y, int color) {

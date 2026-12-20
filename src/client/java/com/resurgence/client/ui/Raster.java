@@ -25,8 +25,34 @@ final class Raster {
     }
 
     private static final int SS = 8;
-    private static final Map<Long, int[]> FILL = new HashMap<>();
-    private static final Map<Long, int[]> RING = new HashMap<>();
+
+    /** Ring modes (cheaper geometry, same look at normal viewing distance). */
+    static final int HARD = 1;        // no anti-aliasing at all (soft shadows: the blur hides the steps)
+    static final int HARD_INNER = 2;  // only the outer edge of a ring is anti-aliased (fewer rectangles per row)
+
+    private static long key(int r, double t, int mode) {
+        return ((long) r << 32) | (long) Math.round(t * 4) | ((long) mode << 56);
+    }
+
+    /**
+     * Cached geometry of one corner. {@code merged} = {row0, row1, x0, x1, alpha} with consecutive identical
+     * rows joined into one rectangle (far fewer fills per frame). {@code chunks}/{@code normals} are only
+     * built for rings that are drawn with a Light: {row, x0, x1, alpha} pieces of at most 4 px and the
+     * unit edge normal of each piece, so no square root is needed while drawing.
+     */
+    private static final class Corner {
+        final int[] merged;
+        int[] chunks;
+        float[] normals;
+
+        Corner(int[] merged) {
+            this.merged = merged;
+        }
+    }
+
+    private static final Map<Long, Corner> FILL = new HashMap<>();
+    private static final Map<Long, Corner> RING = new HashMap<>();
+    private static final Map<Long, int[]> RAW = new HashMap<>();
 
     static int scaleAlpha(int argb, float k) {
         int a = Math.round((argb >>> 24) * k);
@@ -63,7 +89,14 @@ final class Raster {
         return dx * dx + dy * dy <= ri * ri;
     }
 
-    private static int coverage(int px, int py, int r, double t, boolean ring) {
+    private static int coverage(int px, int py, int r, double t, boolean ring, int mode) {
+        if (ring && (mode & HARD_INNER) != 0) {
+            // A pixel whose centre is inside the hole is empty; every other pixel is only cut by the outer edge.
+            if (inInner(px + 0.5, py + 0.5, r, t)) {
+                return 0;
+            }
+            ring = false;
+        }
         int hit = 0;
         for (int j = 0; j < SS; j++) {
             double sy = py + (j + 0.5) / SS;
@@ -74,17 +107,21 @@ final class Raster {
                 }
             }
         }
-        return Math.round(hit * 255f / (SS * SS));
+        int a = Math.round(hit * 255f / (SS * SS));
+        if ((mode & HARD) != 0) {
+            a = a >= 128 ? 255 : 0;
+        }
+        return a;
     }
 
-    private static int[] build(int r, double t, boolean ring) {
+    private static int[] build(int r, double t, boolean ring, int mode) {
         int[] out = new int[256];
         int n = 0;
         for (int py = 0; py < r; py++) {
             int start = 0;
             int cur = 0;
             for (int px = 0; px <= r; px++) {
-                int a = px < r ? coverage(px, py, r, t, ring) : 0;
+                int a = px < r ? coverage(px, py, r, t, ring, mode) : 0;
                 if (a != cur) {
                     if (cur > 0) {
                         if (n + 4 > out.length) {
@@ -103,17 +140,97 @@ final class Raster {
         return java.util.Arrays.copyOf(out, n);
     }
 
-    private static int[] runs(Map<Long, int[]> cache, int r, double t, boolean ring) {
-        long key = ((long) r << 32) | (long) Math.round(t * 4);
-        int[] hit = cache.get(key);
+    /**
+     * Joins consecutive rows that have the same run into one rectangle: {row,x0,x1,a} -> {row0,row1,x0,x1,a}.
+     * Also used by Draw for icons.
+     */
+    static int[] mergeRows(int[] runs) {
+        int[] out = new int[Math.max(5, runs.length / 4 * 5)];
+        int n = 0;
+        for (int i = 0; i < runs.length; i += 4) {
+            int row = runs[i];
+            int x0 = runs[i + 1];
+            int x1 = runs[i + 2];
+            int a = runs[i + 3];
+            boolean joined = false;
+            for (int j = n - 5; j >= 0; j -= 5) {
+                if (out[j + 1] == row && out[j + 2] == x0 && out[j + 3] == x1 && out[j + 4] == a) {
+                    out[j + 1] = row + 1;
+                    joined = true;
+                    break;
+                }
+            }
+            if (!joined) {
+                out[n++] = row;
+                out[n++] = row + 1;
+                out[n++] = x0;
+                out[n++] = x1;
+                out[n++] = a;
+            }
+        }
+        return java.util.Arrays.copyOf(out, n);
+    }
+
+    private static Corner corner(Map<Long, Corner> cache, int r, double t, boolean ring, int mode) {
+        long key = key(r, t, mode);
+        Corner hit = cache.get(key);
         if (hit == null) {
             if (cache.size() > 300) {
                 cache.clear();
+                RAW.clear();
             }
-            hit = build(r, t, ring);
+            int[] raw = build(r, t, ring, mode);
+            RAW.put((ring ? 1L << 62 : 0L) | key, raw);
+            hit = new Corner(mergeRows(raw));
             cache.put(key, hit);
         }
         return hit;
+    }
+
+    /** Lit-ring pieces (see Corner). Built on first use. */
+    private static Corner lit(int r, double t, int mode) {
+        long key = key(r, t, mode);
+        Corner c = corner(RING, r, t, true, mode);
+        if (c.chunks == null) {
+            int[] raw = RAW.get((1L << 62) | key);
+            if (raw == null) {
+                raw = build(r, t, true, mode);
+            }
+            // The light changes slowly along a big corner, so large radii use longer pieces (fewer fills).
+            final int step = Math.max(4, r / 6);
+            int[] ch = new int[raw.length * 2];
+            float[] nm = new float[raw.length];
+            int n = 0;
+            int m = 0;
+            for (int i = 0; i < raw.length; i += 4) {
+                int row = raw[i];
+                int x0 = raw[i + 1];
+                int x1 = raw[i + 2];
+                int a = raw[i + 3];
+                for (int cx = x0; cx < x1; cx += step) {
+                    int ce = Math.min(x1, cx + step);
+                    float nx = Math.min((cx + ce) / 2f - r, 0f);
+                    float ny = Math.min(row + 0.5f - r, 0f);
+                    if (nx == 0f && ny == 0f) {
+                        ny = -1f;
+                    }
+                    float len = (float) Math.sqrt(nx * nx + ny * ny);
+                    if (n + 4 > ch.length) {
+                        ch = java.util.Arrays.copyOf(ch, ch.length * 2);
+                        nm = java.util.Arrays.copyOf(nm, nm.length * 2);
+                    }
+                    ch[n++] = row;
+                    ch[n++] = cx;
+                    ch[n++] = ce;
+                    ch[n++] = a;
+                    nm[m++] = nx / len;
+                    nm[m++] = ny / len;
+                }
+            }
+            c.chunks = java.util.Arrays.copyOf(ch, n);
+            c.normals = java.util.Arrays.copyOf(nm, m);
+        }
+        return c;
     }
 
     // ------------------------------------------------------------------ public shapes
@@ -128,19 +245,20 @@ final class Raster {
             s.fill(x, y, x + w, y + h, argb);
             return;
         }
-        int[] runs = runs(FILL, r, 0, false);
-        for (int i = 0; i < runs.length; i += 4) {
-            int row = runs[i];
-            int x0 = runs[i + 1];
-            int x1 = runs[i + 2];
-            int c = runs[i + 3] == 255 ? argb : scaleAlpha(argb, runs[i + 3] / 255f);
+        int[] runs = corner(FILL, r, 0, false, 0).merged;
+        for (int i = 0; i < runs.length; i += 5) {
+            int r0 = runs[i];
+            int r1 = runs[i + 1];
+            int x0 = runs[i + 2];
+            int x1 = runs[i + 3];
+            int c = runs[i + 4] == 255 ? argb : scaleAlpha(argb, runs[i + 4] / 255f);
             if ((c >>> 24) == 0) {
                 continue;
             }
-            s.fill(x + x0, y + row, x + x1, y + row + 1, c);
-            s.fill(x + w - x1, y + row, x + w - x0, y + row + 1, c);
-            s.fill(x + x0, y + h - 1 - row, x + x1, y + h - row, c);
-            s.fill(x + w - x1, y + h - 1 - row, x + w - x0, y + h - row, c);
+            s.fill(x + x0, y + r0, x + x1, y + r1, c);
+            s.fill(x + w - x1, y + r0, x + w - x0, y + r1, c);
+            s.fill(x + x0, y + h - r1, x + x1, y + h - r0, c);
+            s.fill(x + w - x1, y + h - r1, x + w - x0, y + h - r0, c);
         }
         if (w > 2 * r) {
             s.fill(x + r, y, x + w - r, y + h, argb);
@@ -156,6 +274,10 @@ final class Raster {
      * rounded rectangle. With a Light, every piece is brightened or dimmed by the direction of the edge.
      */
     static void ring(Sink s, int x, int y, int w, int h, int r, float t, int argb, Light light) {
+        ring(s, x, y, w, h, r, t, argb, light, 0);
+    }
+
+    static void ring(Sink s, int x, int y, int w, int h, int r, float t, int argb, Light light, int mode) {
         if (w <= 0 || h <= 0 || t <= 0 || (argb >>> 24) == 0) {
             return;
         }
@@ -180,45 +302,46 @@ final class Raster {
             return;
         }
 
-        int[] runs = runs(RING, r, t, true);
-        for (int i = 0; i < runs.length; i += 4) {
-            int row = runs[i];
-            int x0 = runs[i + 1];
-            int x1 = runs[i + 2];
-            float a = runs[i + 3] / 255f;
-            int step = light == null ? Math.max(1, x1 - x0) : 4;
-            for (int cx = x0; cx < x1; cx += step) {
-                int ce = Math.min(x1, cx + step);
-                float k = a;
-                float nx = 0f;
-                float ny = 0f;
-                if (light != null) {
-                    nx = Math.min((cx + ce) / 2f - r, 0f);
-                    ny = Math.min(row + 0.5f - r, 0f);
-                    if (nx == 0f && ny == 0f) {
-                        ny = -1f;
-                    }
-                    float len = (float) Math.sqrt(nx * nx + ny * ny);
-                    nx /= len;
-                    ny /= len;
+        if (light == null) {
+            int[] runs = corner(RING, r, t, true, mode).merged;
+            for (int i = 0; i < runs.length; i += 5) {
+                int r0 = runs[i];
+                int r1 = runs[i + 1];
+                int x0 = runs[i + 2];
+                int x1 = runs[i + 3];
+                int c = runs[i + 4] == 255 ? argb : scaleAlpha(argb, runs[i + 4] / 255f);
+                if ((c >>> 24) == 0) {
+                    continue;
                 }
-                for (int q = 0; q < 4; q++) {
-                    boolean fx = (q & 1) != 0;
-                    boolean fy = (q & 2) != 0;
-                    int c = argb;
-                    if (light != null) {
-                        c = scaleAlpha(argb, k * Math.min(1f, light.at(fx ? -nx : nx, fy ? -ny : ny)));
-                    } else if (runs[i + 3] != 255) {
-                        c = scaleAlpha(argb, k);
-                    }
-                    if ((c >>> 24) == 0) {
-                        continue;
-                    }
-                    int px0 = fx ? x + w - ce : x + cx;
-                    int px1 = fx ? x + w - cx : x + ce;
-                    int py = fy ? y + h - 1 - row : y + row;
-                    s.fill(px0, py, px1, py + 1, c);
+                s.fill(x + x0, y + r0, x + x1, y + r1, c);
+                s.fill(x + w - x1, y + r0, x + w - x0, y + r1, c);
+                s.fill(x + x0, y + h - r1, x + x1, y + h - r0, c);
+                s.fill(x + w - x1, y + h - r1, x + w - x0, y + h - r0, c);
+            }
+            return;
+        }
+
+        Corner cn = lit(r, t, mode);
+        int[] ch = cn.chunks;
+        float[] nm = cn.normals;
+        for (int i = 0, k = 0; i < ch.length; i += 4, k += 2) {
+            int row = ch[i];
+            int cx = ch[i + 1];
+            int ce = ch[i + 2];
+            float a = ch[i + 3] / 255f;
+            float nx = nm[k];
+            float ny = nm[k + 1];
+            for (int q = 0; q < 4; q++) {
+                boolean fx = (q & 1) != 0;
+                boolean fy = (q & 2) != 0;
+                int c = scaleAlpha(argb, a * Math.min(1f, light.at(fx ? -nx : nx, fy ? -ny : ny)));
+                if ((c >>> 24) == 0) {
+                    continue;
                 }
+                int px0 = fx ? x + w - ce : x + cx;
+                int px1 = fx ? x + w - cx : x + ce;
+                int py = fy ? y + h - 1 - row : y + row;
+                s.fill(px0, py, px1, py + 1, c);
             }
         }
     }
@@ -228,19 +351,59 @@ final class Raster {
      * out exponentially, like the shadow of ReGlass (exp(-distance / expand)).
      */
     static void shadow(Sink s, int x, int y, int w, int h, int r, int spread, float strength, int rgb) {
+        shadow(s, x, y, w, h, r, spread, strength, rgb, false);
+    }
+
+    /**
+     * With cheap = true the shadow is drawn without any anti-aliasing on a coarser grid (up to 4x4 px):
+     * a soft, low-opacity shadow hides the steps, and it needs far fewer rectangles.
+     */
+    static void shadow(Sink s, int x, int y, int w, int h, int r, int spread, float strength, int rgb, boolean cheap) {
         if (spread <= 0 || strength <= 0f) {
             return;
         }
-        int steps = 5;
-        int d = Math.max(1, Math.round(spread / (float) steps));
+        final int steps = 5;
+        final int d = Math.max(1, Math.round(spread / (float) steps));
+
+        // A soft, translucent shadow does not need single-pixel precision: wide shadows are drawn on a
+        // grid of 2x2 (or 3x3 for very wide ones) physical pixels (the band edges move by at most one pixel), which cuts the number
+        // of rectangles. The shadow is the most expensive thing in the menu. The inner edge is snapped
+        // inward, so it always stays hidden under the shape.
+        final int q = (cheap && d >= 4) ? Math.max(2, Math.min(4, d / 3)) : (d >= 8 ? 3 : (d >= 4 ? 2 : 1));
+        final int mode = (cheap && d >= 4) ? HARD : 0;
+        int bx = x;
+        int by = y;
+        int bw = w;
+        int bh = h;
+        int br = r;
+        Sink out = s;
+        if (q > 1) {
+            int x0 = Math.floorDiv(x + q - 1, q);
+            int y0 = Math.floorDiv(y + q - 1, q);
+            int x1 = Math.floorDiv(x + w, q);
+            int y1 = Math.floorDiv(y + h, q);
+            if (x1 <= x0 || y1 <= y0) {
+                return;
+            }
+            bx = x0;
+            by = y0;
+            bw = x1 - x0;
+            bh = y1 - y0;
+            br = Math.round(r / (float) q);
+            out = (ax, ay, cx, cy, c) -> s.fill(ax * q, ay * q, cx * q, cy * q, c);
+        }
+
+        int prev = 0; // inner edge of the band, in grid units
         for (int k = 0; k < steps; k++) {
-            int e = (k + 1) * d;
+            int e = Math.round((k + 1) * d / (float) q);
+            int thick = e - prev;
+            prev = e;
             float a = strength * (float) Math.exp(-(k + 0.5f) * d / (0.5f * spread));
             int c = scaleAlpha((255 << 24) | (rgb & 0x00FFFFFF), a);
-            if ((c >>> 24) == 0) {
+            if ((c >>> 24) == 0 || thick <= 0) {
                 continue;
             }
-            ring(s, x - e, y - e, w + 2 * e, h + 2 * e, r + e, d, c, null);
+            ring(out, bx - e, by - e, bw + 2 * e, bh + 2 * e, br + e, thick, c, null, mode);
         }
     }
 

@@ -23,7 +23,7 @@ public class HudEditScreen extends Screen {
 
     // reset button geometry
     private int resetW() {
-        return this.font.width(SmallCaps.of(RESET_LABEL)) + 24;
+        return Draw.width(this.font, SmallCaps.display(RESET_LABEL)) + 24;
     }
 
     private int resetX() {
@@ -62,7 +62,8 @@ public class HudEditScreen extends Screen {
                 if (ty + 10 > this.height) {
                     ty = y - 14;
                 }
-                Draw.string(g, this.font, pos, x, ty, 0xFFFFFFFF);
+                int tx = Math.max(0, Math.min(x, this.width - Draw.width(this.font, pos) - 2));
+                Draw.string(g, this.font, pos, tx, ty, 0xFFFFFFFF);
             }
         }
 
