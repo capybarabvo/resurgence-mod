@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "resurgence-client",
+	"version": "${version}",
+	"name": "Resurgence Client",
+	"description": "Clean, ad-free in-game client features: HUD modules and more.",
+	"authors": [
+		"Resurgence"
+	],
+	"license": "All-Rights-Reserved",
+	"icon": "assets/resurgence-client/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.resurgence.ResurgenceClient"
+		],
+		"client": [
+			"com.resurgence.client.ResurgenceClientClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
