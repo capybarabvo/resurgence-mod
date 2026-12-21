@@ -1,4 +1,7 @@
 {
   "key.category.resurgence-client.main": "Resurgence Client",
-  "key.resurgence-client.open_menu": "Open client menu"
+  "key.resurgence-client.open_menu": "Open client menu",
+  "key.resurgence-client.media_play_pause": "Media: play / pause",
+  "key.resurgence-client.media_next": "Media: next track",
+  "key.resurgence-client.media_previous": "Media: previous track"
 }

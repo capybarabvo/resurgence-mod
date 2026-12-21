@@ -18,6 +18,12 @@
 			"com.resurgence.client.ResurgenceClientClient"
 		]
 	},
+	"mixins": [
+		{
+			"config": "resurgence-client.client.mixins.json",
+			"environment": "client"
+		}
+	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~1.21.11",

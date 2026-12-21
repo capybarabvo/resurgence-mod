@@ -15,8 +15,8 @@ glintSpeed:0.5
 glintStrength:0.75
 graphicsPreset:"fancy"
 prioritizeChunkUpdates:1
-fullscreen:true
-gamma:0.5
+fullscreen:false
+gamma:1.0
 guiScale:2
 maxAnisotropyBit:1
 textureFiltering:1
@@ -73,7 +73,7 @@ chatLineSpacing:0.0
 textBackgroundOpacity:0.5
 backgroundForChatOnly:true
 hideServerAddress:false
-advancedItemTooltips:false
+advancedItemTooltips:true
 pauseOnLostFocus:true
 overrideWidth:0
 overrideHeight:0
@@ -91,7 +91,7 @@ mouseWheelSensitivity:1.0
 rawMouseInput:true
 allowCursorChanges:true
 glDebugVerbosity:1
-skipMultiplayerWarning:false
+skipMultiplayerWarning:true
 hideMatchedNames:true
 joinedFirstServer:true
 syncChunkWrites:true
@@ -166,6 +166,11 @@ key_key.debug.profilingChart:key.keyboard.1
 key_key.debug.fpsCharts:key.keyboard.2
 key_key.debug.networkCharts:key.keyboard.3
 key_key.resurgence-client.open_menu:key.keyboard.right.shift
+key_key.resurgence-client.zoom:key.keyboard.v
+key_key.resurgence-client.zoom_secondary:key.keyboard.f6
+key_key.resurgence-client.zoom_in:key.keyboard.unknown
+key_key.resurgence-client.zoom_out:key.keyboard.unknown
+key_key.resurgence-client.fullbright:key.keyboard.g
 soundCategory_master:1.0
 soundCategory_music:0.0
 soundCategory_record:1.0

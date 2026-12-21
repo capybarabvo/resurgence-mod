@@ -124,6 +124,23 @@ public final class Draw {
                     || seg(x, y, 0.9, 5.5, 2.7, 3.7) <= 0.8 || seg(x, y, 0.9, 5.5, 2.7, 7.3) <= 0.8
                     || seg(x, y, 10.1, 5.5, 8.3, 3.7) <= 0.8 || seg(x, y, 10.1, 5.5, 8.3, 7.3) <= 0.8;
 
+    public static final Icon CROSSHAIR = (x, y) -> {
+        double d = Math.hypot(x - 5.5, y - 5.5);
+        return (d >= 3.0 && d <= 4.2)
+                || seg(x, y, 5.5, 0.4, 5.5, 3.0) <= 0.7 || seg(x, y, 5.5, 8.0, 5.5, 10.6) <= 0.7
+                || seg(x, y, 0.4, 5.5, 3.0, 5.5) <= 0.7 || seg(x, y, 8.0, 5.5, 10.6, 5.5) <= 0.7;
+    };
+
+    public static final Icon NOTE = (x, y) -> {
+        double dx = (x - 3.8) / 2.6;
+        double dy = (y - 8.2) / 2.0;
+        return dx * dx + dy * dy <= 1.0
+                || seg(x, y, 6.3, 8.0, 6.3, 1.2) <= 0.7
+                || seg(x, y, 6.3, 1.4, 9.8, 3.4) <= 0.75;
+    };
+
+    public static final Icon PAUSE = (x, y) -> rr(x, y, 2.5, 1.5, 4.6, 9.5, 0.8) || rr(x, y, 6.4, 1.5, 8.5, 9.5, 0.8);
+
     public static final Icon MINUS = (x, y) -> seg(x, y, 3.5, 5.5, 7.5, 5.5) <= 1.0;
 
     public static final Icon PLUS = (x, y) ->
@@ -289,6 +306,11 @@ public final class Draw {
     /** Rings of at least 2 physical pixels do not need an anti-aliased inner edge (outside the high quality). */
     private static int ringMode(float t) {
         return (quality() < 2 && t >= 2f) ? Raster.HARD_INNER : 0;
+    }
+
+    /** Real pixels per GUI pixel (used to draw things in physical pixels). */
+    public static float guiScale() {
+        return scale();
     }
 
     private static float scale() {

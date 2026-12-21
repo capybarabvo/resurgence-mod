@@ -1,0 +1,20 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.resurgence.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "AbstractClientPlayerMixin",
+    "ChatComponentMixin",
+    "FogRendererMixin",
+    "GameRendererMixin",
+    "GuiMixin",
+    "MouseHandlerMixin",
+    "OptionInstanceAccessor",
+    "OptionsMixin",
+    "SpyglassItemMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

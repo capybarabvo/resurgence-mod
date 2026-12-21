@@ -1,0 +1,101 @@
+warning: in the working copy of 'run/config/resurgence.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/client/java/com/resurgence/client/Config.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/client/java/com/resurgence/client/Keybinds.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/client/java/com/resurgence/client/ResurgenceClientClient.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/client/java/com/resurgence/client/hud/Hud.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/client/java/com/resurgence/client/ui/Draw.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/client/java/com/resurgence/client/ui/MenuScreen.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/main/resources/assets/resurgence-client/lang/en_us.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'run/saves/New World/advancements/3b1946fe-c2d1-3fab-8b74-bd39d8b52fb4.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'run/saves/New World/advancements/42468be1-4059-36e2-be82-cb1721e83191.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'run/saves/New World/advancements/5a8bc451-c1a7-3b73-97ff-34b045dbb0ff.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'run/saves/New World/advancements/945b4d90-8964-318c-b289-be6438caa78f.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'run/saves/New World/stats/3b1946fe-c2d1-3fab-8b74-bd39d8b52fb4.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'run/saves/New World/stats/42468be1-4059-36e2-be82-cb1721e83191.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'run/saves/New World/stats/5a8bc451-c1a7-3b73-97ff-34b045dbb0ff.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'run/saves/New World/stats/945b4d90-8964-318c-b289-be6438caa78f.json', LF will be replaced by CRLF the next time Git touches it
+ run/command_history.txt                            |   2 [32m+[m
+ run/config/fabric/indigo-renderer.properties       |   2 [32m+[m[31m-[m
+ run/config/resurgence.json                         |  89 [32m+++[m[31m-[m
+ run/debug-profile.json                             |   1 [32m+[m
+ run/logs/2026-12-21-2.log.gz                       | Bin [31m0[m -> [32m3899[m bytes
+ run/logs/2026-12-21-3.log.gz                       | Bin [31m0[m -> [32m4001[m bytes
+ run/logs/2026-12-21-4.log.gz                       | Bin [31m0[m -> [32m4430[m bytes
+ run/logs/2026-12-21-5.log.gz                       | Bin [31m0[m -> [32m3675[m bytes
+ run/logs/debug-1.log.gz                            | Bin [31m44325[m -> [32m42966[m bytes
+ run/logs/debug-2.log.gz                            | Bin [31m42850[m -> [32m43951[m bytes
+ run/logs/debug-3.log.gz                            | Bin [31m42817[m -> [32m46091[m bytes
+ run/logs/debug-4.log.gz                            | Bin [31m42928[m -> [32m44315[m bytes
+ run/logs/debug-5.log.gz                            | Bin [31m42891[m -> [32m43549[m bytes
+ run/options.txt                                    |  13 [32m+[m[31m-[m
+ run/saves/New World/DIM-1/data/raids.dat           | Bin [31m74[m -> [32m74[m bytes
+ run/saves/New World/DIM1/data/raids_end.dat        | Bin [31m74[m -> [32m74[m bytes
+ .../3b1946fe-c2d1-3fab-8b74-bd39d8b52fb4.json      | 117 [32m+++++[m
+ .../42468be1-4059-36e2-be82-cb1721e83191.json      | 123 [32m+++++[m
+ .../5a8bc451-c1a7-3b73-97ff-34b045dbb0ff.json      | 120 [32m+++++[m
+ .../945b4d90-8964-318c-b289-be6438caa78f.json      |  42 [32m++[m
+ run/saves/New World/data/raids.dat                 | Bin [31m74[m -> [32m74[m bytes
+ run/saves/New World/data/random_sequences.dat      | Bin [31m775[m -> [32m849[m bytes
+ run/saves/New World/entities/r.-1.-1.mca           | Bin [31m135168[m -> [32m172032[m bytes
+ run/saves/New World/entities/r.-1.0.mca            | Bin [31m749568[m -> [32m880640[m bytes
+ run/saves/New World/entities/r.-1.1.mca            | Bin [31m598016[m -> [32m679936[m bytes
+ run/saves/New World/entities/r.-1.2.mca            | Bin [31m0[m -> [32m237568[m bytes
+ run/saves/New World/entities/r.-2.-1.mca           | Bin [31m86016[m -> [32m90112[m bytes
+ run/saves/New World/entities/r.-2.0.mca            | Bin [31m364544[m -> [32m364544[m bytes
+ run/saves/New World/entities/r.0.-1.mca            | Bin [31m258048[m -> [32m258048[m bytes
+ run/saves/New World/entities/r.0.0.mca             | Bin [31m155648[m -> [32m229376[m bytes
+ run/saves/New World/entities/r.0.1.mca             | Bin [31m90112[m -> [32m327680[m bytes
+ run/saves/New World/entities/r.0.2.mca             | Bin [31m0[m -> [32m274432[m bytes
+ run/saves/New World/level.dat                      | Bin [31m2260[m -> [32m2636[m bytes
+ run/saves/New World/level.dat_old                  | Bin [31m2262[m -> [32m2636[m bytes
+ .../3b1946fe-c2d1-3fab-8b74-bd39d8b52fb4.dat       | Bin [31m0[m -> [32m1232[m bytes
+ .../3b1946fe-c2d1-3fab-8b74-bd39d8b52fb4.dat_old   | Bin [31m0[m -> [32m1231[m bytes
+ .../42468be1-4059-36e2-be82-cb1721e83191.dat       | Bin [31m0[m -> [32m1235[m bytes
+ .../42468be1-4059-36e2-be82-cb1721e83191.dat_old   | Bin [31m0[m -> [32m1235[m bytes
+ .../5a8bc451-c1a7-3b73-97ff-34b045dbb0ff.dat       | Bin [31m0[m -> [32m1233[m bytes
+ .../5a8bc451-c1a7-3b73-97ff-34b045dbb0ff.dat_old   | Bin [31m0[m -> [32m1233[m bytes
+ .../945b4d90-8964-318c-b289-be6438caa78f.dat       | Bin [31m0[m -> [32m966[m bytes
+ .../945b4d90-8964-318c-b289-be6438caa78f.dat_old   | Bin [31m0[m -> [32m966[m bytes
+ run/saves/New World/poi/r.-1.0.mca                 | Bin [31m65536[m -> [32m65536[m bytes
+ run/saves/New World/poi/r.-1.1.mca                 | Bin [31m77824[m -> [32m77824[m bytes
+ run/saves/New World/poi/r.-1.3.mca                 |   0
+ run/saves/New World/poi/r.-2.0.mca                 | Bin [31m24576[m -> [32m24576[m bytes
+ run/saves/New World/poi/r.-2.1.mca                 | Bin [31m16384[m -> [32m16384[m bytes
+ run/saves/New World/poi/r.0.-1.mca                 | Bin [31m12288[m -> [32m16384[m bytes
+ run/saves/New World/poi/r.0.0.mca                  | Bin [31m57344[m -> [32m61440[m bytes
+ run/saves/New World/poi/r.0.1.mca                  | Bin [31m0[m -> [32m32768[m bytes
+ run/saves/New World/poi/r.0.2.mca                  | Bin [31m0[m -> [32m16384[m bytes
+ run/saves/New World/poi/r.0.3.mca                  |   0
+ run/saves/New World/poi/r.1.1.mca                  |   0
+ run/saves/New World/poi/r.1.2.mca                  |   0
+ run/saves/New World/poi/r.1.3.mca                  |   0
+ run/saves/New World/region/r.-1.-1.mca             | Bin [31m6250496[m -> [32m6348800[m bytes
+ run/saves/New World/region/r.-1.0.mca              | Bin [31m9596928[m -> [32m9596928[m bytes
+ run/saves/New World/region/r.-1.1.mca              | Bin [31m10297344[m -> [32m10412032[m bytes
+ run/saves/New World/region/r.-1.2.mca              | Bin [31m1187840[m -> [32m7278592[m bytes
+ run/saves/New World/region/r.-1.3.mca              | Bin [31m0[m -> [32m466944[m bytes
+ run/saves/New World/region/r.-2.-1.mca             | Bin [31m4702208[m -> [32m4829184[m bytes
+ run/saves/New World/region/r.-2.0.mca              | Bin [31m8908800[m -> [32m8908800[m bytes
+ run/saves/New World/region/r.0.-1.mca              | Bin [31m5705728[m -> [32m6082560[m bytes
+ run/saves/New World/region/r.0.0.mca               | Bin [31m7065600[m -> [32m7864320[m bytes
+ run/saves/New World/region/r.0.1.mca               | Bin [31m4513792[m -> [32m8204288[m bytes
+ run/saves/New World/region/r.0.2.mca               | Bin [31m696320[m -> [32m8732672[m bytes
+ run/saves/New World/region/r.0.3.mca               | Bin [31m0[m -> [32m532480[m bytes
+ run/saves/New World/region/r.1.1.mca               | Bin [31m0[m -> [32m204800[m bytes
+ run/saves/New World/region/r.1.2.mca               | Bin [31m0[m -> [32m270336[m bytes
+ run/saves/New World/region/r.1.3.mca               | Bin [31m0[m -> [32m45056[m bytes
+ .../3b1946fe-c2d1-3fab-8b74-bd39d8b52fb4.json      |  12 [32m+[m
+ .../42468be1-4059-36e2-be82-cb1721e83191.json      |  22 [32m+[m
+ .../5a8bc451-c1a7-3b73-97ff-34b045dbb0ff.json      |  16 [32m+[m
+ .../945b4d90-8964-318c-b289-be6438caa78f.json      |  27 [32m++[m
+ run/servers.dat                                    | Bin [31m0[m -> [32m8260[m bytes
+ run/servers.dat_old                                | Bin [31m0[m -> [32m8260[m bytes
+ run/usercache.json                                 |   2 [32m+[m[31m-[m
+ src/client/java/com/resurgence/client/Config.java  | 372 [32m+++[m[31m------------[m
+ .../java/com/resurgence/client/Keybinds.java       |  61 [32m+[m[31m--[m
+ .../resurgence/client/ResurgenceClientClient.java  |   4 [32m+[m[31m-[m
+ src/client/java/com/resurgence/client/hud/Hud.java | 523 [32m+++++[m[31m----------------[m
+ src/client/java/com/resurgence/client/ui/Draw.java |  82 [32m+[m[31m---[m
+ .../java/com/resurgence/client/ui/MenuScreen.java  | 515 [32m++++++[m[31m--------------[m
+ .../assets/resurgence-client/lang/en_us.json       |  10 [32m+[m[31m-[m
+ 84 files changed, 940 insertions(+), 1215 deletions(-)

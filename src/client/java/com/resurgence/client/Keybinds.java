@@ -2,6 +2,7 @@ package com.resurgence.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.resurgence.ResurgenceClient;
+import com.resurgence.client.hud.MediaPlayer;
 import com.resurgence.client.ui.MenuScreen;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -12,6 +13,9 @@ public final class Keybinds {
     private Keybinds() {}
 
     public static KeyMapping OPEN;
+    public static KeyMapping MEDIA_PLAY_PAUSE;
+    public static KeyMapping MEDIA_NEXT;
+    public static KeyMapping MEDIA_PREVIOUS;
 
     public static void register() {
         KeyMapping.Category category = KeyMapping.Category.register(ResurgenceClient.id("main"));
@@ -22,7 +26,24 @@ public final class Keybinds {
                 GLFW.GLFW_KEY_RIGHT_SHIFT,
                 category));
 
+        // Media keys: not bound by default, set them in Options > Controls.
+        MEDIA_PLAY_PAUSE = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.resurgence-client.media_play_pause", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+        MEDIA_NEXT = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.resurgence-client.media_next", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+        MEDIA_PREVIOUS = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.resurgence-client.media_previous", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (MEDIA_PLAY_PAUSE.consumeClick()) {
+                MediaPlayer.playPause();
+            }
+            while (MEDIA_NEXT.consumeClick()) {
+                MediaPlayer.next();
+            }
+            while (MEDIA_PREVIOUS.consumeClick()) {
+                MediaPlayer.previous();
+            }
             while (OPEN.consumeClick()) {
                 if (client.screen == null) {
                     client.setScreen(new MenuScreen());

@@ -1,0 +1,22 @@
+{
+  "stats": {
+    "minecraft:used": {
+      "minecraft:potion": 1,
+      "minecraft:terracotta": 1
+    },
+    "minecraft:custom": {
+      "minecraft:sprint_one_cm": 17214,
+      "minecraft:time_since_rest": 24411,
+      "minecraft:walk_one_cm": 19077,
+      "minecraft:total_world_time": 34139,
+      "minecraft:leave_game": 2,
+      "minecraft:fly_one_cm": 52327,
+      "minecraft:crouch_one_cm": 2668,
+      "minecraft:sneak_time": 918,
+      "minecraft:play_time": 24411,
+      "minecraft:jump": 418,
+      "minecraft:time_since_death": 24411
+    }
+  },
+  "DataVersion": 4671
+}

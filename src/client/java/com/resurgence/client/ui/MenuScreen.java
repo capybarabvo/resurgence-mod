@@ -8,6 +8,7 @@ package com.resurgence.client.ui;
 
 import com.resurgence.client.Config;
 import com.resurgence.client.Keybinds;
+import com.resurgence.client.hud.CrosshairShape;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -27,23 +28,34 @@ import java.util.function.IntSupplier;
 
 public class MenuScreen extends Screen {
     /** MODS is the grid with all the mods; FPS and CPS are the settings pages opened from the gear. */
-    private enum Page { MODS, FPS, CPS, THEMES }
+    private enum Page { MODS, FPS, CPS, CROSSHAIR, MEDIA, THEMES }
 
-    private enum Kind { TOGGLE, STEPPER }
+    private enum Kind { TOGGLE, STEPPER, CYCLE }
 
     private record Entry(String section, String label, String desc, Kind kind,
                          BooleanSupplier getB, Consumer<Boolean> setB,
-                         IntSupplier getI, IntConsumer setI, int min, int max) {
+                         IntSupplier getI, IntConsumer setI, int min, int max, int step, String[] names) {
         static Entry toggle(String section, String label, String desc, BooleanSupplier get, Consumer<Boolean> set) {
-            return new Entry(section, label, desc, Kind.TOGGLE, get, set, null, null, 0, 0);
+            return new Entry(section, label, desc, Kind.TOGGLE, get, set, null, null, 0, 0, 0, null);
         }
 
         static Entry stepper(String section, String label, IntSupplier get, IntConsumer set) {
-            return new Entry(section, label, "", Kind.STEPPER, null, null, get, set, 0, 4000);
+            return new Entry(section, label, "", Kind.STEPPER, null, null, get, set, 0, 4000, STEP, null);
+        }
+
+        static Entry stepper(String section, String label, IntSupplier get, IntConsumer set,
+                             int min, int max, int step) {
+            return new Entry(section, label, "", Kind.STEPPER, null, null, get, set, min, max, step, null);
+        }
+
+        /** Click to go to the next choice (wraps around). The value is the index into names. */
+        static Entry cycle(String section, String label, String desc, String[] names,
+                           IntSupplier get, IntConsumer set) {
+            return new Entry(section, label, desc, Kind.CYCLE, null, null, get, set, 0, names.length - 1, 1, names);
         }
 
         int height() {
-            return kind == Kind.TOGGLE ? 38 : 28;
+            return kind == Kind.STEPPER ? 28 : 38;
         }
     }
 
@@ -61,7 +73,11 @@ public class MenuScreen extends Screen {
             new ModDef("FPS", Page.FPS, Draw.BARS,
                     () -> Config.get().fpsEnabled, v -> Config.get().fpsEnabled = v),
             new ModDef("CPS", Page.CPS, Draw.MOUSE,
-                    () -> Config.get().cpsEnabled, v -> Config.get().cpsEnabled = v));
+                    () -> Config.get().cpsEnabled, v -> Config.get().cpsEnabled = v),
+            new ModDef("Crosshair", Page.CROSSHAIR, Draw.CROSSHAIR,
+                    () -> Config.get().crosshairEnabled, v -> Config.get().crosshairEnabled = v),
+            new ModDef("Media Player", Page.MEDIA, Draw.NOTE,
+                    () -> Config.get().mediaEnabled, v -> Config.get().mediaEnabled = v));
 
     // Layout
     private static final int PANEL_R = 18;
@@ -144,6 +160,37 @@ public class MenuScreen extends Screen {
                     () -> c.cpsShowRight, v -> c.cpsShowRight = v));
             l.add(Entry.toggle("General", "Background", "Dark box behind the counter",
                     () -> c.cpsBackground, v -> c.cpsBackground = v));
+        } else if (p == Page.CROSSHAIR) {
+            l.add(Entry.toggle("General", "Enabled", "Use this crosshair instead of the vanilla one",
+                    () -> c.crosshairEnabled, v -> c.crosshairEnabled = v));
+            l.add(Entry.cycle("General", "Style", "Shape of the crosshair", CrosshairShape.STYLES,
+                    () -> c.crosshairStyle, v -> c.crosshairStyle = v));
+            l.add(Entry.cycle("General", "Color", "Normal color", CrosshairShape.COLOR_NAMES,
+                    () -> c.crosshairColor, v -> c.crosshairColor = v));
+            l.add(Entry.stepper("General", "Opacity (%)", () -> c.crosshairOpacity, v -> c.crosshairOpacity = v, 10, 100, 10));
+            l.add(Entry.stepper("Shape", "Length", () -> c.crosshairSize, v -> c.crosshairSize = v, 1, 40, 1));
+            l.add(Entry.stepper("Shape", "Thickness", () -> c.crosshairThickness, v -> c.crosshairThickness = v, 1, 8, 1));
+            l.add(Entry.stepper("Shape", "Gap", () -> c.crosshairGap, v -> c.crosshairGap = v, 0, 30, 1));
+            l.add(Entry.toggle("Shape", "Outline", "Thin dark border so it stays visible on any block",
+                    () -> c.crosshairOutline, v -> c.crosshairOutline = v));
+            l.add(Entry.toggle("Shape", "Center dot", "Add a dot in the middle",
+                    () -> c.crosshairCenterDot, v -> c.crosshairCenterDot = v));
+            l.add(Entry.toggle("Effects", "Color on target", "Change color while an entity is under the crosshair",
+                    () -> c.crosshairDynamicColor, v -> c.crosshairDynamicColor = v));
+            l.add(Entry.cycle("Effects", "Target color", "Color used on a target", CrosshairShape.COLOR_NAMES,
+                    () -> c.crosshairEntityColor, v -> c.crosshairEntityColor = v));
+            l.add(Entry.toggle("Effects", "Attack flash", "Short flash every time you swing",
+                    () -> c.crosshairAttackFlash, v -> c.crosshairAttackFlash = v));
+            l.add(Entry.cycle("Effects", "Flash color", "Color of the flash", CrosshairShape.COLOR_NAMES,
+                    () -> c.crosshairFlashColor, v -> c.crosshairFlashColor = v));
+        } else if (p == Page.MEDIA) {
+            l.add(Entry.toggle("General", "Enabled", "Show the song that is playing (Windows, or Linux with playerctl)",
+                    () -> c.mediaEnabled, v -> c.mediaEnabled = v));
+            l.add(Entry.toggle("General", "Background", "Dark box behind the player",
+                    () -> c.mediaBackground, v -> c.mediaBackground = v));
+            l.add(Entry.toggle("General", "Progress bar", "Thin bar with the position in the song",
+                    () -> c.mediaProgress, v -> c.mediaProgress = v));
+            l.add(Entry.stepper("General", "Width", () -> c.mediaWidth, v -> c.mediaWidth = v, 120, 260, 10));
         }
         return l;
     }
@@ -220,7 +267,7 @@ public class MenuScreen extends Screen {
     // ------------------------------------------------------------------ setup
 
     private boolean isSettingsPage() {
-        return page == Page.FPS || page == Page.CPS;
+        return page != Page.MODS && page != Page.THEMES;
     }
 
     private int itemY(int index) {
@@ -331,11 +378,17 @@ public class MenuScreen extends Screen {
                         e.setB().accept(!e.getB().getAsBoolean());
                         Config.save();
                     });
+                } else if (e.kind() == Kind.CYCLE) {
+                    hotBody(p.x(), p.y(), p.w(), p.h(), () -> {
+                        int n = e.max() + 1;
+                        e.setI().accept((e.getI().getAsInt() + 1) % n);
+                        Config.save();
+                    });
                 } else {
                     int plusX = p.x() + p.w() - 12 - 14;
                     int minusX = plusX - 56;
-                    hotBody(minusX, p.y() + 7, 14, 14, () -> step(e, -STEP));
-                    hotBody(plusX, p.y() + 7, 14, 14, () -> step(e, STEP));
+                    hotBody(minusX, p.y() + 7, 14, 14, () -> step(e, -e.step()));
+                    hotBody(plusX, p.y() + 7, 14, 14, () -> step(e, e.step()));
                 }
             }
         }
@@ -388,6 +441,10 @@ public class MenuScreen extends Screen {
             Config.resetFps();
         } else if (page == Page.CPS) {
             Config.resetCps();
+        } else if (page == Page.CROSSHAIR) {
+            Config.resetCrosshair();
+        } else if (page == Page.MEDIA) {
+            Config.resetMedia();
         } else if (page == Page.THEMES) {
             Config.get().theme = "default";
             Config.save();
@@ -418,13 +475,14 @@ public class MenuScreen extends Screen {
         int ccx = px + pw / 2;
         int ccy = py + ph / 2;
         try {
-            for (int i = GHOSTS; i >= 0; i--) { // oldest copy first, the real one last (on top)
+            int ghosts = Draw.quality() >= 2 ? GHOSTS : Math.min(1, GHOSTS); // balanced quality: one trailing copy
+            for (int i = ghosts; i >= 0; i--) { // oldest copy first, the real one last (on top)
                 float gp = p - i * GHOST_LAG;
                 if (gp < 0f || (i > 0 && Draw.quality() == 0)) {
                     continue; // the low quality has no trailing copies
                 }
                 float e = ease(gp);
-                float weight = (i == 0) ? 1f : GHOST_WEIGHT * (1f - (float) i / (GHOSTS + 1));
+                float weight = (i == 0) ? 1f : GHOST_WEIGHT * (1f - (float) i / (ghosts + 1));
                 Draw.alpha = e * weight;
                 Draw.skipText = i > 0; // faint trailing copies don't need text
                 float scale = START_SCALE + (1f - START_SCALE) * e;
@@ -569,6 +627,9 @@ public class MenuScreen extends Screen {
             ModDef m = shown.get(i);
             int x = modX(i);
             int y = modY(i);
+            if (!visible(y, MOD_H)) {
+                continue;
+            }
             boolean on = m.enabled().getAsBoolean();
 
             Draw.roundRect(g, x, y, w, MOD_H, CARD_R, t.cardBg());
@@ -597,6 +658,11 @@ public class MenuScreen extends Screen {
         drawScrollBar(g);
     }
 
+    /** False for something that is entirely above or below the scrolling area (nothing to draw, all fills saved). */
+    private boolean visible(int y, int h) {
+        return y + h > bodyY && y < bodyY + bodyH;
+    }
+
     private void drawScrollBar(GuiGraphics g) {
         int max = contentH - bodyH;
         if (max > 0) {
@@ -610,31 +676,60 @@ public class MenuScreen extends Screen {
         g.enableScissor(bodyX, bodyY, bodyX + bodyW, bodyY + bodyH);
 
         // title block (scrolls with the page)
-        String title = page == Page.FPS ? "FPS Display" : "CPS";
-        String desc = page == Page.FPS ? "Show your frame rate on screen." : "Show how many times per second you click.";
+        String title;
+        String desc;
+        switch (page) {
+            case FPS -> { title = "FPS Display"; desc = "Show your frame rate on screen."; }
+            case CROSSHAIR -> { title = "Crosshair"; desc = "Shape, color and hit effects of your crosshair."; }
+            case MEDIA -> { title = "Media Player"; desc = "Show the song you are listening to."; }
+            default -> { title = "CPS"; desc = "Show how many times per second you click."; }
+        }
         int hy = bodyY - scroll;
         Component c = Component.literal(SmallCaps.display(title)).withStyle(ChatFormatting.BOLD);
         scaledText(g, c, bodyX, hy, 1.7f, t.text());
         int titleW = (int) (Draw.width(this.font, c) * 1.7f);
         text(g, "By Resurgence", bodyX + titleW + 8, hy + 5, t.muted()); // same baseline as the big title
-        textFit(g, desc, bodyX, hy + 21, t.muted(), bodyW);
+        textFit(g, desc, bodyX, hy + 21, t.muted(), bodyW - (page == Page.CROSSHAIR ? 50 : 0));
+        if (page == Page.CROSSHAIR) {
+            drawCrosshairPreview(g, t, bodyX + bodyW - 40, hy + 2);
+        }
 
         for (CardBox cb : cards) {
-            card(g, t, bodyX, cb.y(), bodyW, cb.h());
+            if (visible(cb.y(), cb.h())) {
+                card(g, t, bodyX, cb.y(), bodyW, cb.h());
+            }
         }
         for (SectionHead h : heads) {
+            if (!visible(h.y(), 20)) {
+                continue;
+            }
             scaledText(g, Component.literal(SmallCaps.display(h.title())).withStyle(ChatFormatting.BOLD),
                     bodyX, h.y(), 1.25f, t.text());
         }
         boolean mouseInBody = Draw.in(mx, my, bodyX, bodyY, bodyW, bodyH);
         for (Placed p : placed) {
-            drawRow(g, t, p, mx, my, mouseInBody);
+            if (visible(p.y(), p.h())) {
+                drawRow(g, t, p, mx, my, mouseInBody);
+            }
         }
         if (placed.isEmpty()) {
             ctext(g, "No results", bodyX + bodyW / 2, bodyY + HEAD_H + 24, t.muted());
         }
         g.disableScissor();
         drawScrollBar(g);
+    }
+
+    /** Live preview of the crosshair in a 36x36 box (drawn in real pixels, clipped to the box). */
+    private void drawCrosshairPreview(GuiGraphics g, Theme t, int x, int y) {
+        Config c = Config.get();
+        Draw.roundRect(g, x, y, 36, 36, 6, 0xA0000000);
+        border(g, t, x, y, 36, 36, 6, t.cardBorder());
+        float s = Draw.guiScale();
+        g.enableScissor(x + 1, y + 1, x + 35, y + 35);
+        int body = CrosshairShape.withOpacity(CrosshairShape.color(c.crosshairColor), c.crosshairOpacity);
+        int outline = CrosshairShape.withOpacity(0xE6000000, c.crosshairOpacity);
+        CrosshairShape.draw(g, CrosshairShape.of(c), Math.round((x + 18) * s), Math.round((y + 18) * s), s, body, outline);
+        g.disableScissor();
     }
 
     private void card(GuiGraphics g, Theme t, int x, int y, int w, int h) {
@@ -675,6 +770,18 @@ public class MenuScreen extends Screen {
                 Draw.rim(g, tx, ty, TRACK_W, TRACK_H, TRACK_H / 2, 0x50FFFFFF, 0.75f);
             }
             Draw.roundRect(g, kx, ty + 1, knobW, knobH, knobH / 2, t.knob());
+        } else if (e.kind() == Kind.CYCLE) {
+            if (mouseInBody && Draw.in(mx, my, x, y, w, h)) {
+                Draw.fill(g, x + 3, y + 1, x + w - 3, y + h - 1, 0x0CFFFFFF);
+            }
+            String value = e.names()[Math.max(0, Math.min(e.max(), e.getI().getAsInt()))];
+            int pillW = Draw.width(this.font, value) + 20;
+            int pillX = x + w - 12 - pillW;
+            int pillY = y + (h - 16) / 2;
+            textFit(g, e.label(), x + 12, y + 9, t.text(), pillX - (x + 12) - 10);
+            textFit(g, e.desc(), x + 12, y + 22, t.muted(), pillX - (x + 12) - 10);
+            Draw.roundRect(g, pillX, pillY, pillW, 16, 8, t.pill());
+            ctext(g, value, pillX + pillW / 2, pillY + 4, t.text());
         } else {
             int plusX = x + w - 12 - 14;
             int minusX = plusX - 56;

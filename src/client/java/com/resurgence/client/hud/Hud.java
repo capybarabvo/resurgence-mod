@@ -18,7 +18,7 @@ public final class Hud {
     private Hud() {}
 
     /** The movable modules (used by the Edit HUD screen). */
-    public enum Module { FPS, CPS }
+    public enum Module { FPS, CPS, MEDIA }
 
     // ARGB colors (alpha must be set, otherwise text is invisible in 1.21.11)
     private static final int BG = 0xB00E1014;
@@ -43,42 +43,61 @@ public final class Hud {
                 VanillaHudElements.CHAT, ResurgenceClient.id("fps"), Hud::renderFps);
         HudElementRegistry.attachElementBefore(
                 VanillaHudElements.CHAT, ResurgenceClient.id("cps"), Hud::renderCps);
+        HudElementRegistry.attachElementBefore(
+                VanillaHudElements.CHAT, ResurgenceClient.id("media"), Hud::renderMedia);
     }
 
     // ------------------------------------------------------------------ used by the Edit HUD screen
 
     public static boolean isEnabled(Module m) {
         Config c = Config.get();
-        return m == Module.FPS ? c.fpsEnabled : c.cpsEnabled;
+        return switch (m) {
+            case FPS -> c.fpsEnabled;
+            case CPS -> c.cpsEnabled;
+            case MEDIA -> c.mediaEnabled;
+        };
     }
 
     public static int getX(Module m) {
         Config c = Config.get();
-        return m == Module.FPS ? c.fpsX : c.cpsX;
+        return switch (m) {
+            case FPS -> c.fpsX;
+            case CPS -> c.cpsX;
+            case MEDIA -> c.mediaX;
+        };
     }
 
     public static int getY(Module m) {
         Config c = Config.get();
-        return m == Module.FPS ? c.fpsY : c.cpsY;
+        return switch (m) {
+            case FPS -> c.fpsY;
+            case CPS -> c.cpsY;
+            case MEDIA -> c.mediaY;
+        };
     }
 
     public static void setPos(Module m, int x, int y) {
         Config c = Config.get();
-        if (m == Module.FPS) {
-            c.fpsX = x;
-            c.fpsY = y;
-        } else {
-            c.cpsX = x;
-            c.cpsY = y;
+        switch (m) {
+            case FPS -> { c.fpsX = x; c.fpsY = y; }
+            case CPS -> { c.cpsX = x; c.cpsY = y; }
+            case MEDIA -> { c.mediaX = x; c.mediaY = y; }
         }
     }
 
     public static String name(Module m) {
-        return m == Module.FPS ? "FPS" : "CPS";
+        return switch (m) {
+            case FPS -> "FPS";
+            case CPS -> "CPS";
+            case MEDIA -> "Media";
+        };
     }
 
     /** Width and height of the module box, with the same placeholder values drawPreview uses. */
     public static int[] size(Module m) {
+        if (m == Module.MEDIA) {
+            return new int[]{Config.get().mediaWidth, mediaHeight(Config.get())};
+        }
         Font font = Minecraft.getInstance().font;
         Spec s = previewSpec(m);
         return new int[]{boxWidth(font, s.label(), s.value(), s.sample()), boxHeight(font)};
@@ -86,6 +105,10 @@ public final class Hud {
 
     /** Draws a module at any position, whether or not it is enabled, with placeholder values. */
     public static void drawPreview(GuiGraphics g, Module m, int x, int y) {
+        if (m == Module.MEDIA) {
+            mediaBox(g, Minecraft.getInstance().font, x, y, "Song title", "Artist", true, 0.4f, Config.get());
+            return;
+        }
         Spec s = previewSpec(m);
         box(g, Minecraft.getInstance().font, x, y, s.label(), s.value(), s.sample(), s.color(), s.background());
     }
@@ -177,6 +200,98 @@ public final class Hud {
     private static void prune(ArrayDeque<Long> q, long now) {
         while (!q.isEmpty() && now - q.peekFirst() > 1000L) {
             q.pollFirst();
+        }
+    }
+
+    // ------------------------------------------------------------------ media player
+
+    private static final int ACCENT = 0xFF3D8BFF;
+    private static final FitCache FIT_TITLE = new FitCache();
+    private static final FitCache FIT_ARTIST = new FitCache();
+
+    /** Remembers the shortened text, so a long title is measured once and not 60 times per second. */
+    private static final class FitCache {
+        String in;
+        int maxW = -1;
+        String out = "";
+
+        String get(Font font, String s, int w) {
+            if (w == maxW && s.equals(in)) {
+                return out;
+            }
+            in = s;
+            maxW = w;
+            out = fit(font, s, w);
+            return out;
+        }
+    }
+
+    private static String fit(Font font, String s, int maxW) {
+        if (font.width(s) <= maxW) {
+            return s;
+        }
+        int ell = font.width("...");
+        int lo = 0;
+        int hi = s.length();
+        while (lo < hi) {
+            int mid = (lo + hi + 1) >>> 1;
+            if (font.width(s.substring(0, mid)) + ell <= maxW) {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        return s.substring(0, lo).stripTrailing() + "...";
+    }
+
+    private static int mediaHeight(Config cfg) {
+        return cfg.mediaProgress ? 36 : 30;
+    }
+
+    private static void renderMedia(GuiGraphics g, DeltaTracker delta) {
+        Config cfg = Config.get();
+        MediaPlayer.setActive(cfg.mediaEnabled); // starts / stops the background reader
+        if (!cfg.mediaEnabled) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof HudEditScreen) {
+            return; // the editor draws the modules itself
+        }
+        MediaPlayer.Track t = MediaPlayer.current();
+        if (t == null) {
+            return; // nothing is playing
+        }
+        mediaBox(g, mc.font, cfg.mediaX, cfg.mediaY, t.title(), t.artist(), t.playing(), MediaPlayer.progress(t), cfg);
+    }
+
+    /** Small card like the media widget of Lunar Client: icon tile, title, artist, thin progress bar. */
+    private static void mediaBox(GuiGraphics g, Font font, int x, int y, String title, String artist,
+                                 boolean playing, float progress, Config cfg) {
+        int w = cfg.mediaWidth;
+        int h = mediaHeight(cfg);
+        if (cfg.mediaBackground) {
+            Draw.roundRect(g, x, y, w, h, 4, BG);
+        }
+        Draw.roundRect(g, x + 6, y + 6, 20, 20, 4, 0x30FFFFFF);
+        Draw.icon(g, x + 10.5f, y + 10.5f, playing ? WHITE : LABEL, playing ? Draw.NOTE : Draw.PAUSE);
+
+        int tx = x + 32;
+        int maxW = w - 32 - 6;
+        String ti = title == null || title.isBlank() ? "Unknown" : title;
+        String ar = artist == null || artist.isBlank() ? "Unknown artist" : artist;
+        g.drawString(font, FIT_TITLE.get(font, ti, maxW), tx, y + 7, WHITE, true);
+        g.drawString(font, FIT_ARTIST.get(font, ar, maxW), tx, y + 18, LABEL, true);
+
+        if (cfg.mediaProgress) {
+            int bx = x + 6;
+            int bw = w - 12;
+            int by = y + h - 7;
+            g.fill(bx, by, bx + bw, by + 2, 0x40FFFFFF);
+            int fw = progress <= 0f ? 0 : Math.round(bw * Math.min(1f, progress));
+            if (fw > 0) {
+                g.fill(bx, by, bx + fw, by + 2, ACCENT);
+            }
         }
     }
 

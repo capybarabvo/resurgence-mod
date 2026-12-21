@@ -1,1 +1,3 @@
 /tp ~ ~1000 ~
+/kill Player347
+/login password

@@ -39,6 +39,34 @@ public final class Config {
     public boolean cpsBackground = true;
     public boolean cpsShowRight = false;
 
+    // Crosshair module (sizes are in real screen pixels, so it looks the same at every GUI scale)
+    public boolean crosshairEnabled = true;
+    /** Index into CrosshairShape.STYLES. */
+    public int crosshairStyle = 0;
+    /** Index into CrosshairShape.COLORS. */
+    public int crosshairColor = 0;
+    public int crosshairOpacity = 100;
+    /** Length of each arm (or radius of the circle / diamond / dot), in pixels. */
+    public int crosshairSize = 8;
+    public int crosshairThickness = 2;
+    public int crosshairGap = 4;
+    public boolean crosshairOutline = true;
+    public boolean crosshairCenterDot = false;
+    /** Switch to crosshairEntityColor while an entity is under the crosshair. */
+    public boolean crosshairDynamicColor = true;
+    public int crosshairEntityColor = 2;
+    /** Short flash of crosshairFlashColor every time you swing. */
+    public boolean crosshairAttackFlash = true;
+    public int crosshairFlashColor = 4;
+
+    // Media player module (what is playing on your PC: Windows media session, Linux playerctl)
+    public boolean mediaEnabled = false;
+    public int mediaX = 8;
+    public int mediaY = 52;
+    public int mediaWidth = 160;
+    public boolean mediaBackground = true;
+    public boolean mediaProgress = true;
+
     public static Config get() {
         return instance;
     }
@@ -57,12 +85,41 @@ public final class Config {
         save();
     }
 
+    public static void resetCrosshair() {
+        Config d = new Config();
+        instance.crosshairEnabled = d.crosshairEnabled;
+        instance.crosshairStyle = d.crosshairStyle;
+        instance.crosshairColor = d.crosshairColor;
+        instance.crosshairOpacity = d.crosshairOpacity;
+        instance.crosshairSize = d.crosshairSize;
+        instance.crosshairThickness = d.crosshairThickness;
+        instance.crosshairGap = d.crosshairGap;
+        instance.crosshairOutline = d.crosshairOutline;
+        instance.crosshairCenterDot = d.crosshairCenterDot;
+        instance.crosshairDynamicColor = d.crosshairDynamicColor;
+        instance.crosshairEntityColor = d.crosshairEntityColor;
+        instance.crosshairAttackFlash = d.crosshairAttackFlash;
+        instance.crosshairFlashColor = d.crosshairFlashColor;
+        save();
+    }
+
+    public static void resetMedia() {
+        Config d = new Config();
+        instance.mediaEnabled = d.mediaEnabled;
+        instance.mediaWidth = d.mediaWidth;
+        instance.mediaBackground = d.mediaBackground;
+        instance.mediaProgress = d.mediaProgress;
+        save();
+    }
+
     /** Moves every HUD module back to its default place (used by the Edit HUD screen). */
     public static void resetPositions() {
         instance.fpsX = 8;
         instance.fpsY = 8;
         instance.cpsX = 8;
         instance.cpsY = 30;
+        instance.mediaX = 8;
+        instance.mediaY = 52;
         save();
     }
 
@@ -90,7 +147,23 @@ public final class Config {
         instance.fpsY = clamp(instance.fpsY);
         instance.cpsX = clamp(instance.cpsX);
         instance.cpsY = clamp(instance.cpsY);
+        instance.mediaX = clamp(instance.mediaX);
+        instance.mediaY = clamp(instance.mediaY);
+        instance.mediaWidth = range(instance.mediaWidth, 120, 260);
+        instance.crosshairStyle = range(instance.crosshairStyle, 0, com.resurgence.client.hud.CrosshairShape.STYLES.length - 1);
+        int colors = com.resurgence.client.hud.CrosshairShape.COLORS.length - 1;
+        instance.crosshairColor = range(instance.crosshairColor, 0, colors);
+        instance.crosshairEntityColor = range(instance.crosshairEntityColor, 0, colors);
+        instance.crosshairFlashColor = range(instance.crosshairFlashColor, 0, colors);
+        instance.crosshairOpacity = range(instance.crosshairOpacity, 10, 100);
+        instance.crosshairSize = range(instance.crosshairSize, 1, 40);
+        instance.crosshairThickness = range(instance.crosshairThickness, 1, 8);
+        instance.crosshairGap = range(instance.crosshairGap, 0, 30);
         save();
+    }
+
+    private static int range(int v, int lo, int hi) {
+        return Math.max(lo, Math.min(hi, v));
     }
 
     private static int clamp(int v) {
