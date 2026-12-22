@@ -123,9 +123,7 @@ public class DarkModeTest implements FabricClientGameTest {
             problems.add("no sprite was swapped");
         }
         if (FabricLoader.getInstance().isModLoaded("jei")) {
-            // JEI stitches its own atlas and registers it as an ordinary texture.
-            TextureAtlas jei = (TextureAtlas) mc.getTextureManager()
-                    .getTexture(Identifier.fromNamespaceAndPath("jei", "textures/atlas/gui.png"));
+            TextureAtlas jei = jeiAtlas();
             if (check(jei, "jei", problems) == 0) {
                 problems.add("no JEI sprite was swapped");
             }
@@ -146,6 +144,17 @@ public class DarkModeTest implements FabricClientGameTest {
         }
         if (!problems.isEmpty()) {
             throw new AssertionError(String.join("\n", problems));
+        }
+    }
+
+    /** JEI stitches an atlas of its own; ask JEI for it (by reflection: the test does not compile against JEI). */
+    private static TextureAtlas jeiAtlas() {
+        try {
+            Object textures = Class.forName("mezz.jei.common.Internal").getMethod("getTextures").invoke(null);
+            Object manager = textures.getClass().getMethod("getAtlasManager").invoke(textures);
+            return (TextureAtlas) manager.getClass().getMethod("getAtlas").invoke(manager);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
         }
     }
 
