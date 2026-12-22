@@ -151,8 +151,23 @@ public class DarkModeTest implements FabricClientGameTest {
     private static TextureAtlas jeiAtlas() {
         try {
             Object textures = Class.forName("mezz.jei.common.Internal").getMethod("getTextures").invoke(null);
-            Object manager = textures.getClass().getMethod("getAtlasManager").invoke(textures);
-            return (TextureAtlas) manager.getClass().getMethod("getAtlas").invoke(manager);
+            // The atlas is held by a field of Textures, directly or through JEI's atlas manager.
+            for (java.lang.reflect.Field field : textures.getClass().getDeclaredFields()) {
+                field.setAccessible(true);
+                Object value = field.get(textures);
+                if (value instanceof TextureAtlas atlas) {
+                    return atlas;
+                }
+                if (value != null && value.getClass().getName().startsWith("mezz.jei")) {
+                    for (java.lang.reflect.Method method : value.getClass().getMethods()) {
+                        if (method.getReturnType() == TextureAtlas.class && method.getParameterCount() == 0) {
+                            return (TextureAtlas) method.invoke(value);
+                        }
+                    }
+                }
+            }
+            throw new AssertionError("JEI's atlas was not found in " + java.util.Arrays.toString(
+                    textures.getClass().getDeclaredFields()));
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }
