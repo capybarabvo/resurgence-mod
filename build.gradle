@@ -22,16 +22,6 @@ repositories {
 	}
 }
 
-// Client game test (src/gametest): ./gradlew runClientGameTest, never part of the built mod.
-fabricApi {
-	configureTests {
-		createSourceSet = true
-		modId = 'resurgence-client-test'
-		enableGameTests = false
-		eula = true
-	}
-}
-
 loom {
 	runs {
 		clientGameTest {
@@ -49,6 +39,16 @@ loom {
 			sourceSet sourceSets.main
 			sourceSet sourceSets.client
 		}
+	}
+}
+
+// Client game test (src/gametest): ./gradlew runClientGameTest, never part of the built mod.
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = 'resurgence-client-test'
+		enableGameTests = false
+		eula = true
 	}
 }
 
