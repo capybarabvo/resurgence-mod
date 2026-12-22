@@ -13,6 +13,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.resources.Identifier;
+import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
 import java.util.ArrayList;
@@ -26,6 +27,12 @@ public class DarkModeTest implements FabricClientGameTest {
         if (!FabricLoader.getInstance().isModLoaded("sodium")) {
             MixinEnvironment.getCurrentEnvironment().audit(); // applies every mixin now, so a wrong target fails here
         }
+
+        // Textures and sprites first: they need no world, so they are verified even on a slow machine.
+        context.runOnClient(DarkModeTest::check);
+        context.getInput().resizeWindow(854, 480);
+        LoggerFactory.getLogger("dark-mode-test").info("DARK MODE CHECKS PASSED: {} textures, {} sprites",
+                DarkMode.textures().size(), DarkMode.sprites().size());
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             context.waitTicks(40);
@@ -71,8 +78,6 @@ public class DarkModeTest implements FabricClientGameTest {
                 context.setScreen(() -> null);
                 context.waitTicks(3);
             }
-
-            context.runOnClient(DarkModeTest::check);
         }
     }
 
