@@ -71,11 +71,43 @@ public final class MediaPlayer {
         if (t.len() <= 0.5) {
             return -1f;
         }
+        return (float) Math.min(1.0, position(t) / t.len());
+    }
+
+    /** Seconds played right now (moves on between two readings). */
+    public static double position(Track t) {
         double p = t.pos();
         if (t.playing()) {
             p += (System.currentTimeMillis() - t.stamp()) / 1000.0;
         }
-        return (float) Math.max(0.0, Math.min(1.0, p / t.len()));
+        if (t.len() > 0.5) {
+            p = Math.min(p, t.len());
+        }
+        return Math.max(0.0, p);
+    }
+
+    /** "m:ss", or "h:mm:ss" from one hour on. */
+    public static String time(double seconds) {
+        long s = (long) Math.max(0, seconds);
+        String ss = (s % 60 < 10 ? "0" : "") + s % 60;
+        if (s < 3600) {
+            return s / 60 + ":" + ss;
+        }
+        long m = s / 60 % 60;
+        return s / 3600 + ":" + (m < 10 ? "0" : "") + m + ":" + ss;
+    }
+
+    /** Jumps to a fraction (0..1) of the track. Players that do not allow seeking ignore it. */
+    public static void seek(double fraction) {
+        Track t = track;
+        if (t == null || t.len() <= 0.5) {
+            return;
+        }
+        double target = Math.max(0.0, Math.min(1.0, fraction)) * t.len();
+        String s = String.format(java.util.Locale.ROOT, "%.1f", target);
+        command("seek:" + s, "position", s);
+        // show the new place at once, the next reading confirms or corrects it
+        track = new Track(t.title(), t.artist(), t.playing(), target, t.len(), System.currentTimeMillis());
     }
 
     public static void playPause() { command("playpause", "play-pause"); }
@@ -84,7 +116,7 @@ public final class MediaPlayer {
 
     public static void previous() { command("prev", "previous"); }
 
-    private static void command(String win, String linux) {
+    private static void command(String win, String... linux) {
         if (!wanted) {
             return;
         }
@@ -96,7 +128,10 @@ public final class MediaPlayer {
                         Files.writeString(f, win);
                     }
                 } else if (LINUX) {
-                    new ProcessBuilder("playerctl", linux).start().waitFor(2, TimeUnit.SECONDS);
+                    java.util.List<String> args = new java.util.ArrayList<>();
+                    args.add("playerctl");
+                    java.util.Collections.addAll(args, linux);
+                    new ProcessBuilder(args).start().waitFor(2, TimeUnit.SECONDS);
                 }
             } catch (Exception ignored) {
                 // a missed media key is not worth an error
@@ -168,6 +203,10 @@ public final class MediaPlayer {
                     if ($c -eq 'playpause') { [void](Await ($s.TryTogglePlayPauseAsync()) ([bool])) }
                     elseif ($c -eq 'next') { [void](Await ($s.TrySkipNextAsync()) ([bool])) }
                     elseif ($c -eq 'prev') { [void](Await ($s.TrySkipPreviousAsync()) ([bool])) }
+                    elseif ($c.StartsWith('seek:')) {
+                      $sec = [double]::Parse($c.Substring(5), [Globalization.CultureInfo]::InvariantCulture)
+                      [void](Await ($s.TryChangePlaybackPositionAsync([long]($sec * 10000000))) ([bool]))
+                    }
                     $tick = 0
                   }
                 }

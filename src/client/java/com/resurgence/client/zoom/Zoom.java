@@ -56,6 +56,10 @@ public final class Zoom {
     public static void tick(Minecraft mc) {
         Config cfg = Config.get();
         if (!cfg.zoomEnabled) {
+            drain(Keybinds.ZOOM);
+            drain(Keybinds.ZOOM_SECONDARY);
+            drain(Keybinds.ZOOM_IN);
+            drain(Keybinds.ZOOM_OUT);
             if (wasEnabled) {
                 wasEnabled = false;
                 zooming = false;
@@ -95,6 +99,12 @@ public final class Zoom {
 
         MAIN.tick(zooming, scrollSteps);
         SECONDARY.tick(secondaryZooming, scrollSteps);
+    }
+
+    private static void drain(net.minecraft.client.KeyMapping key) {
+        while (key != null && key.consumeClick()) {
+            // ignored
+        }
     }
 
     /** Called by the camera for every frame: how many times the FOV is divided. */

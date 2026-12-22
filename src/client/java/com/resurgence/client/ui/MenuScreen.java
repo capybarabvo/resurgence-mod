@@ -9,6 +9,8 @@ package com.resurgence.client.ui;
 import com.resurgence.client.Config;
 import com.resurgence.client.Keybinds;
 import com.resurgence.client.hud.CrosshairShape;
+import com.resurgence.client.zoom.TransitionType;
+import com.resurgence.client.zoom.ZoomOptions;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,15 +22,19 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
+import java.util.function.DoubleSupplier;
+import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 public class MenuScreen extends Screen {
     /** MODS is the grid with all the mods; FPS and CPS are the settings pages opened from the gear. */
-    private enum Page { MODS, FPS, CPS, CROSSHAIR, MEDIA, THEMES }
+    private enum Page { MODS, FPS, CPS, CROSSHAIR, MEDIA, ZOOM, FULLBRIGHT, THEMES }
 
     private enum Kind { TOGGLE, STEPPER, CYCLE }
 
@@ -77,7 +83,11 @@ public class MenuScreen extends Screen {
             new ModDef("Crosshair", Page.CROSSHAIR, Draw.CROSSHAIR,
                     () -> Config.get().crosshairEnabled, v -> Config.get().crosshairEnabled = v),
             new ModDef("Media Player", Page.MEDIA, Draw.NOTE,
-                    () -> Config.get().mediaEnabled, v -> Config.get().mediaEnabled = v));
+                    () -> Config.get().mediaEnabled, v -> Config.get().mediaEnabled = v),
+            new ModDef("Zoom", Page.ZOOM, Draw.SEARCH,
+                    () -> Config.get().zoomEnabled, v -> Config.get().zoomEnabled = v),
+            new ModDef("Fullbright", Page.FULLBRIGHT, Draw.SUN,
+                    () -> Config.get().fullbrightEnabled, v -> Config.get().fullbrightEnabled = v));
 
     // Layout
     private static final int PANEL_R = 18;
@@ -191,8 +201,78 @@ public class MenuScreen extends Screen {
             l.add(Entry.toggle("General", "Progress bar", "Thin bar with the position in the song",
                     () -> c.mediaProgress, v -> c.mediaProgress = v));
             l.add(Entry.stepper("General", "Width", () -> c.mediaWidth, v -> c.mediaWidth = v, 120, 260, 10));
+        } else if (p == Page.ZOOM) {
+            zoomEntries(l, c);
+        } else if (p == Page.FULLBRIGHT) {
+            l.add(Entry.toggle("General", "Enabled", "Brighten the world (default key: G)",
+                    () -> c.fullbrightEnabled, v -> c.fullbrightEnabled = v));
+            l.add(Entry.stepper("General", "Gamma (%)", () -> c.fullbrightGamma, v -> c.fullbrightGamma = v, 100, 1500, 100));
+            l.add(Entry.toggle("Darkness and fog", "Hide darkness effect", "Remove the Darkness dimming on your screen",
+                    () -> c.fullbrightHideDarkness, v -> c.fullbrightHideDarkness = v));
+            l.add(Entry.stepper("Darkness and fog", "Fog brightness (%)", () -> c.fullbrightFog, v -> c.fullbrightFog = v, 0, 100, 10));
         }
         return l;
+    }
+
+    private static void zoomEntries(List<Entry> l, Config c) {
+        l.add(Entry.toggle("General", "Enabled", "Zoom with the V key",
+                () -> c.zoomEnabled, v -> c.zoomEnabled = v));
+        l.add(Entry.cycle("General", "Key behaviour", "Hold the key or press to switch",
+                labels(ZoomOptions.KeyBehaviour.values(), k -> k.label),
+                () -> c.zoomKeyBehaviour.ordinal(), v -> c.zoomKeyBehaviour = ZoomOptions.KeyBehaviour.values()[v]));
+        l.add(Entry.stepper("General", "Zoom amount", () -> c.zoomInitial, v -> c.zoomInitial = v, 1, 10, 1));
+        l.add(Entry.toggle("General", "Affect hand", "Zoom the hand too",
+                () -> c.zoomAffectHandFov, v -> c.zoomAffectHandFov = v));
+
+        String[] transitions = labels(TransitionType.values(), t -> t.label);
+        l.add(Entry.cycle("Transitions", "Zoom in curve", "Animation when zooming in", transitions,
+                () -> c.zoomInTransition.ordinal(), v -> c.zoomInTransition = TransitionType.values()[v]));
+        l.add(Entry.cycle("Transitions", "Zoom out curve", "Animation when zooming out", transitions,
+                () -> c.zoomOutTransition.ordinal(), v -> c.zoomOutTransition = TransitionType.values()[v]));
+        l.add(tenths("Transitions", "Zoom in time (tenths of s)", () -> c.zoomInTime, v -> c.zoomInTime = v, 1, 50));
+        l.add(tenths("Transitions", "Zoom out time (tenths of s)", () -> c.zoomOutTime, v -> c.zoomOutTime = v, 1, 50));
+
+        l.add(Entry.toggle("Scrolling", "Scroll zoom", "Mouse wheel changes the zoom",
+                () -> c.zoomScroll, v -> c.zoomScroll = v));
+        l.add(Entry.stepper("Scrolling", "Scroll steps", () -> c.zoomScrollSteps, v -> c.zoomScrollSteps = v, 0, 30, 1));
+        l.add(Entry.stepper("Scrolling", "Zoom per step (%)", () -> c.zoomPerStep, v -> c.zoomPerStep = v, 100, 300, 10));
+        l.add(Entry.stepper("Scrolling", "Scroll smoothness (%)", () -> c.zoomScrollSmoothness, v -> c.zoomScrollSmoothness = v, 0, 100, 10));
+        l.add(Entry.toggle("Scrolling", "Remember scroll", "Keep the steps for the next zoom",
+                () -> c.zoomRetainSteps, v -> c.zoomRetainSteps = v));
+        l.add(Entry.toggle("Scrolling", "Scroll with keys", "Use the zoom in / out keys instead of the wheel",
+                () -> c.zoomKeybindScrolling, v -> c.zoomKeybindScrolling = v));
+
+        l.add(Entry.stepper("Sensitivity", "Relative sensitivity (%)", () -> c.zoomRelativeSensitivity,
+                v -> c.zoomRelativeSensitivity = v, 0, 150, 10));
+        l.add(Entry.toggle("Sensitivity", "Relative view bobbing", "Less sway while zoomed",
+                () -> c.zoomRelativeBobbing, v -> c.zoomRelativeBobbing = v));
+        l.add(Entry.stepper("Sensitivity", "Cinematic camera (%)", () -> c.zoomCinematic, v -> c.zoomCinematic = v, 0, 500, 10));
+
+        l.add(Entry.stepper("Secondary zoom", "Amount", () -> c.zoomSecondaryAmount, v -> c.zoomSecondaryAmount = v, 2, 10, 1));
+        l.add(tenths("Secondary zoom", "In time (tenths of s)", () -> c.zoomSecondaryInTime, v -> c.zoomSecondaryInTime = v, 60, 300));
+        l.add(tenths("Secondary zoom", "Out time (tenths of s)", () -> c.zoomSecondaryOutTime, v -> c.zoomSecondaryOutTime = v, 1, 50));
+        l.add(Entry.toggle("Secondary zoom", "Hide HUD", "Hide the HUD during the secondary zoom (F6)",
+                () -> c.zoomSecondaryHideHud, v -> c.zoomSecondaryHideHud = v));
+
+        l.add(Entry.cycle("Spyglass", "Behaviour", "How zoom works with the spyglass",
+                labels(ZoomOptions.SpyglassBehaviour.values(), k -> k.label),
+                () -> c.zoomSpyglassBehaviour.ordinal(), v -> c.zoomSpyglassBehaviour = ZoomOptions.SpyglassBehaviour.values()[v]));
+        l.add(Entry.cycle("Spyglass", "Overlay", "When the black frame is shown",
+                labels(ZoomOptions.OverlayVisibility.values(), k -> k.label),
+                () -> c.zoomOverlayVisibility.ordinal(), v -> c.zoomOverlayVisibility = ZoomOptions.OverlayVisibility.values()[v]));
+        l.add(Entry.cycle("Spyglass", "Sound", "When spyglass sounds play",
+                labels(ZoomOptions.SoundBehaviour.values(), k -> k.label),
+                () -> c.zoomSoundBehaviour.ordinal(), v -> c.zoomSoundBehaviour = ZoomOptions.SoundBehaviour.values()[v]));
+    }
+
+    /** A stepper for a time in seconds, shown in tenths because steppers hold whole numbers. */
+    private static Entry tenths(String section, String label, DoubleSupplier get, DoubleConsumer set, int min, int max) {
+        return Entry.stepper(section, label, () -> (int) Math.round(get.getAsDouble() * 10),
+                v -> set.accept(v / 10.0), min, max, 1);
+    }
+
+    private static <T> String[] labels(T[] values, Function<T, String> label) {
+        return Arrays.stream(values).map(label).toArray(String[]::new);
     }
 
     private void layout() {
@@ -445,6 +525,10 @@ public class MenuScreen extends Screen {
             Config.resetCrosshair();
         } else if (page == Page.MEDIA) {
             Config.resetMedia();
+        } else if (page == Page.ZOOM) {
+            Config.resetZoom();
+        } else if (page == Page.FULLBRIGHT) {
+            Config.resetFullbright();
         } else if (page == Page.THEMES) {
             Config.get().theme = "default";
             Config.save();
@@ -681,7 +765,9 @@ public class MenuScreen extends Screen {
         switch (page) {
             case FPS -> { title = "FPS Display"; desc = "Show your frame rate on screen."; }
             case CROSSHAIR -> { title = "Crosshair"; desc = "Shape, color and hit effects of your crosshair."; }
-            case MEDIA -> { title = "Media Player"; desc = "Show the song you are listening to."; }
+            case MEDIA -> { title = "Media Player"; desc = "Song info. Open the chat to use its buttons."; }
+            case ZOOM -> { title = "Zoom"; desc = "Smooth zoom with scroll and a secondary zoom."; }
+            case FULLBRIGHT -> { title = "Fullbright"; desc = "See in the dark."; }
             default -> { title = "CPS"; desc = "Show how many times per second you click."; }
         }
         int hy = bodyY - scroll;

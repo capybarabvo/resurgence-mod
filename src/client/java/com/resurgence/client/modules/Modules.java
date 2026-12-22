@@ -1,7 +1,6 @@
 package com.resurgence.client.modules;
 
 import com.resurgence.client.Config;
-import com.resurgence.client.hud.Hud;
 import com.resurgence.client.zoom.Zoom;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -12,8 +11,8 @@ import net.minecraft.client.Minecraft;
 import java.util.Locale;
 
 /**
- * Every-tick work of the modules that have no HUD box of their own: Zoom, Fullbright and Auto GG,
- * plus the hooks that reset the session timer. Chat Timestamps lives in ChatTimestamps + the mixin.
+ * Every-tick work of the modules that have no HUD box of their own: Zoom, Fullbright and Auto GG.
+ * Chat Timestamps lives in ChatTimestamps + the mixin.
  */
 public final class Modules {
     private Modules() {}
@@ -31,7 +30,6 @@ public final class Modules {
                 onGameMessage(message.getString());
             }
         });
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> Hud.resetSession());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ggAtTick = -1L;
         });

@@ -141,6 +141,23 @@ public final class Draw {
 
     public static final Icon PAUSE = (x, y) -> rr(x, y, 2.5, 1.5, 4.6, 9.5, 0.8) || rr(x, y, 6.4, 1.5, 8.5, 9.5, 0.8);
 
+    public static final Icon SUN = (x, y) -> {
+        double dx = x - 5.5, dy = y - 5.5;
+        return dx * dx + dy * dy <= 5.3
+                || seg(x, y, 5.5, 0.6, 5.5, 1.8) <= 0.6 || seg(x, y, 5.5, 9.2, 5.5, 10.4) <= 0.6
+                || seg(x, y, 0.6, 5.5, 1.8, 5.5) <= 0.6 || seg(x, y, 9.2, 5.5, 10.4, 5.5) <= 0.6
+                || seg(x, y, 2.0, 2.0, 2.8, 2.8) <= 0.6 || seg(x, y, 8.2, 8.2, 9.0, 9.0) <= 0.6
+                || seg(x, y, 2.0, 9.0, 2.8, 8.2) <= 0.6 || seg(x, y, 8.2, 2.8, 9.0, 2.0) <= 0.6;
+    };
+
+    public static final Icon PLAY = (x, y) -> x >= 3.0 && x <= 9.0 && Math.abs(y - 5.5) <= (9.0 - x) * 0.67;
+
+    public static final Icon NEXT = (x, y) -> (x >= 2.0 && x <= 7.5 && Math.abs(y - 5.5) <= (7.5 - x) * 0.65)
+            || rr(x, y, 7.6, 1.9, 9.2, 9.1, 0.6);
+
+    public static final Icon PREVIOUS = (x, y) -> (x >= 3.5 && x <= 9.0 && Math.abs(y - 5.5) <= (x - 3.5) * 0.65)
+            || rr(x, y, 1.8, 1.9, 3.4, 9.1, 0.6);
+
     public static final Icon MINUS = (x, y) -> seg(x, y, 3.5, 5.5, 7.5, 5.5) <= 1.0;
 
     public static final Icon PLUS = (x, y) ->

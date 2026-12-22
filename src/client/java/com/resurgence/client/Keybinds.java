@@ -16,6 +16,11 @@ public final class Keybinds {
     public static KeyMapping MEDIA_PLAY_PAUSE;
     public static KeyMapping MEDIA_NEXT;
     public static KeyMapping MEDIA_PREVIOUS;
+    public static KeyMapping ZOOM;
+    public static KeyMapping ZOOM_SECONDARY;
+    public static KeyMapping ZOOM_IN;
+    public static KeyMapping ZOOM_OUT;
+    public static KeyMapping FULLBRIGHT;
 
     public static void register() {
         KeyMapping.Category category = KeyMapping.Category.register(ResurgenceClient.id("main"));
@@ -34,7 +39,22 @@ public final class Keybinds {
         MEDIA_PREVIOUS = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.resurgence-client.media_previous", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 
+        ZOOM = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.resurgence-client.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, category));
+        ZOOM_SECONDARY = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.resurgence-client.zoom_secondary", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F6, category));
+        ZOOM_IN = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.resurgence-client.zoom_in", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+        ZOOM_OUT = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.resurgence-client.zoom_out", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+        FULLBRIGHT = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.resurgence-client.fullbright", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, category));
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (FULLBRIGHT.consumeClick()) {
+                Config.get().fullbrightEnabled = !Config.get().fullbrightEnabled;
+                Config.save();
+            }
             while (MEDIA_PLAY_PAUSE.consumeClick()) {
                 MediaPlayer.playPause();
             }

@@ -6,10 +6,13 @@ import com.resurgence.client.ui.Draw;
 import com.resurgence.client.ui.HudEditScreen;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
 
 import java.util.ArrayDeque;
 
@@ -45,6 +48,13 @@ public final class Hud {
                 VanillaHudElements.CHAT, ResurgenceClient.id("cps"), Hud::renderCps);
         HudElementRegistry.attachElementBefore(
                 VanillaHudElements.CHAT, ResurgenceClient.id("media"), Hud::renderMedia);
+        // The mouse is only free in a screen: the media buttons work while the chat is open.
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (screen instanceof ChatScreen) {
+                ScreenMouseEvents.allowMouseClick(screen).register((s, click) ->
+                        click.button() != 0 || !mediaClick(click.x(), click.y()));
+            }
+        });
     }
 
     // ------------------------------------------------------------------ used by the Edit HUD screen
@@ -106,7 +116,7 @@ public final class Hud {
     /** Draws a module at any position, whether or not it is enabled, with placeholder values. */
     public static void drawPreview(GuiGraphics g, Module m, int x, int y) {
         if (m == Module.MEDIA) {
-            mediaBox(g, Minecraft.getInstance().font, x, y, "Song title", "Artist", true, 0.4f, Config.get());
+            mediaBox(g, Minecraft.getInstance().font, x, y, "Song title", "Artist", true, 0.4f, 72, 180, Config.get());
             return;
         }
         Spec s = previewSpec(m);
@@ -244,8 +254,53 @@ public final class Hud {
         return s.substring(0, lo).stripTrailing() + "...";
     }
 
+    // vertical places inside the media card
+    private static final int BAR_Y = 32;
+    private static final int BUTTON = 13;
+    private static final int BUTTON_GAP = 4;
+
     private static int mediaHeight(Config cfg) {
-        return cfg.mediaProgress ? 36 : 30;
+        return cfg.mediaProgress ? 52 : 46;
+    }
+
+    private static int buttonY(Config cfg) {
+        return cfg.mediaProgress ? 37 : 31;
+    }
+
+    /** Left edge of button i (0 previous, 1 play / pause, 2 next), relative to the card. */
+    private static int buttonX(Config cfg, int i) {
+        return (cfg.mediaWidth - 3 * BUTTON - 2 * BUTTON_GAP) / 2 + i * (BUTTON + BUTTON_GAP);
+    }
+
+    /** A left click while the chat is open. True when it was used by the media card. */
+    private static boolean mediaClick(double mx, double my) {
+        Config cfg = Config.get();
+        MediaPlayer.Track t = MediaPlayer.current();
+        if (!cfg.mediaEnabled || t == null) {
+            return false;
+        }
+        double x = mx - cfg.mediaX;
+        double y = my - cfg.mediaY;
+        int bw = cfg.mediaWidth - 12;
+        if (cfg.mediaProgress && x >= 6 && x <= 6 + bw && y >= BAR_Y - 3 && y < BAR_Y + 4) {
+            MediaPlayer.seek((x - 6) / bw);
+            return true;
+        }
+        int by = buttonY(cfg);
+        for (int i = 0; i < 3; i++) {
+            int bx = buttonX(cfg, i);
+            if (x >= bx && x < bx + BUTTON && y >= by && y < by + BUTTON) {
+                if (i == 0) {
+                    MediaPlayer.previous();
+                } else if (i == 1) {
+                    MediaPlayer.playPause();
+                } else {
+                    MediaPlayer.next();
+                }
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void renderMedia(GuiGraphics g, DeltaTracker delta) {
@@ -262,12 +317,13 @@ public final class Hud {
         if (t == null) {
             return; // nothing is playing
         }
-        mediaBox(g, mc.font, cfg.mediaX, cfg.mediaY, t.title(), t.artist(), t.playing(), MediaPlayer.progress(t), cfg);
+        mediaBox(g, mc.font, cfg.mediaX, cfg.mediaY, t.title(), t.artist(), t.playing(), MediaPlayer.progress(t),
+                MediaPlayer.position(t), t.len(), cfg);
     }
 
-    /** Small card like the media widget of Lunar Client: icon tile, title, artist, thin progress bar. */
+    /** Small card like the media widget of Lunar Client: title, artist, progress bar, times and buttons. */
     private static void mediaBox(GuiGraphics g, Font font, int x, int y, String title, String artist,
-                                 boolean playing, float progress, Config cfg) {
+                                 boolean playing, float progress, double position, double length, Config cfg) {
         int w = cfg.mediaWidth;
         int h = mediaHeight(cfg);
         if (cfg.mediaBackground) {
@@ -286,12 +342,21 @@ public final class Hud {
         if (cfg.mediaProgress) {
             int bx = x + 6;
             int bw = w - 12;
-            int by = y + h - 7;
+            int by = y + BAR_Y;
             g.fill(bx, by, bx + bw, by + 2, 0x40FFFFFF);
             int fw = progress <= 0f ? 0 : Math.round(bw * Math.min(1f, progress));
             if (fw > 0) {
                 g.fill(bx, by, bx + fw, by + 2, ACCENT);
             }
+            String total = length > 0.5 ? MediaPlayer.time(length) : "--:--";
+            int textY = y + buttonY(cfg) + 3;
+            g.drawString(font, MediaPlayer.time(position), bx, textY, LABEL, true);
+            g.drawString(font, total, x + w - 6 - font.width(total), textY, LABEL, true);
+        }
+
+        Draw.Icon[] icons = {Draw.PREVIOUS, playing ? Draw.PAUSE : Draw.PLAY, Draw.NEXT};
+        for (int i = 0; i < 3; i++) {
+            Draw.icon(g, x + buttonX(cfg, i) + 1, y + buttonY(cfg) + 1, WHITE, icons[i]);
         }
     }
 
