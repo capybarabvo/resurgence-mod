@@ -1,0 +1,12 @@
+{
+	"schemaVersion": 1,
+	"id": "resurgence-client-test",
+	"version": "1.0.0",
+	"name": "Resurgence Client tests",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"com.resurgence.test.DarkModeTest"
+		]
+	}
+}

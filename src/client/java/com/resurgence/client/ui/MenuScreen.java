@@ -30,8 +30,8 @@ import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 public class MenuScreen extends Screen {
-    /** MODS is the grid with all the mods; FPS and CPS are the settings pages opened from the gear. */
-    private enum Page { MODS, FPS, CPS, CROSSHAIR, MEDIA, INVENTORY, POTIONS, ARMOR, ZOOM, FULLBRIGHT, THEMES }
+    /** MODS is the grid with all the mods, VISUAL the same grid with only the visual ones; FPS and CPS are the settings pages opened from the gear. */
+    private enum Page { MODS, FPS, CPS, CROSSHAIR, MEDIA, INVENTORY, POTIONS, ARMOR, ZOOM, FULLBRIGHT, DARK_MODE, VISUAL, THEMES }
 
     private enum Kind { TOGGLE, STEPPER, CYCLE }
 
@@ -90,7 +90,13 @@ public class MenuScreen extends Screen {
             new ModDef("Zoom", Page.ZOOM, Draw.SEARCH,
                     () -> Config.get().zoomEnabled, v -> Config.get().zoomEnabled = v),
             new ModDef("Fullbright", Page.FULLBRIGHT, Draw.HALF_CIRCLE,
-                    () -> Config.get().fullbrightEnabled, v -> Config.get().fullbrightEnabled = v));
+                    () -> Config.get().fullbrightEnabled, v -> Config.get().fullbrightEnabled = v),
+            new ModDef("Dark Mode", Page.DARK_MODE, Draw.MOON,
+                    () -> Config.get().darkModeEnabled, v -> Config.get().darkModeEnabled = v));
+
+    /** The cards of the Visual category. */
+    private static final List<Page> VISUAL_PAGES =
+            List.of(Page.CROSSHAIR, Page.ZOOM, Page.FULLBRIGHT, Page.DARK_MODE);
 
     // Layout
     private static final int PANEL_R = 18;
@@ -281,6 +287,9 @@ public class MenuScreen extends Screen {
                     () -> c.fullbrightHideDarkness, v -> c.fullbrightHideDarkness = v));
             l.add(Entry.stepper("General", "Fog brightness", () -> c.fullbrightFog,
                     v -> c.fullbrightFog = v, 0, 100, 10));
+        } else if (p == Page.DARK_MODE) {
+            l.add(Entry.toggle("General", "Enabled", "Dark menus and inventories, by nebulr",
+                    () -> c.darkModeEnabled, v -> c.darkModeEnabled = v));
         } else if (p == Page.ARMOR) {
             l.add(Entry.toggle("General", "Enabled", "Show your equipment",
                     () -> c.armorHudEnabled, v -> c.armorHudEnabled = v));
@@ -333,8 +342,11 @@ public class MenuScreen extends Screen {
         shown.clear();
         String q = searchText.trim().toLowerCase();
 
-        if (page == Page.MODS) {
+        if (isGrid()) {
             for (ModDef m : MODS) {
+                if (page == Page.VISUAL && !VISUAL_PAGES.contains(m.page())) {
+                    continue;
+                }
                 if (q.isEmpty() || m.name().toLowerCase().contains(q)) {
                     shown.add(m);
                 }
@@ -397,8 +409,12 @@ public class MenuScreen extends Screen {
 
     // ------------------------------------------------------------------ setup
 
+    private boolean isGrid() {
+        return page == Page.MODS || page == Page.VISUAL;
+    }
+
     private boolean isSettingsPage() {
-        return page != Page.MODS && page != Page.THEMES;
+        return !isGrid() && page != Page.THEMES;
     }
 
     private int itemY(int index) {
@@ -440,6 +456,7 @@ public class MenuScreen extends Screen {
         hot(sx + SIDEBAR_PAD, itemY(1), sw - SIDEBAR_PAD * 2, ITEM_H, () -> go(Page.THEMES));
         hot(sx + SIDEBAR_PAD, itemY(2), sw - SIDEBAR_PAD * 2, ITEM_H,
                 () -> Minecraft.getInstance().setScreen(new HudEditScreen()));
+        hot(sx + SIDEBAR_PAD, itemY(3), sw - SIDEBAR_PAD * 2, ITEM_H, () -> go(Page.VISUAL));
 
         // back arrow (settings pages only): returns to the mod grid
         if (isSettingsPage()) {
@@ -447,7 +464,7 @@ public class MenuScreen extends Screen {
         }
 
         // reset (only on settings pages and themes)
-        if (page != Page.MODS) {
+        if (!isGrid()) {
             hot(resetX, searchY, resetW, SEARCH_H, this::resetPage);
         }
 
@@ -488,7 +505,7 @@ public class MenuScreen extends Screen {
                     Config.save();
                 });
             }
-        } else if (page == Page.MODS) {
+        } else if (isGrid()) {
             int w = modW();
             for (int i = 0; i < shown.size(); i++) {
                 ModDef m = shown.get(i);
@@ -618,6 +635,9 @@ public class MenuScreen extends Screen {
             c.fullbrightHideDarkness = d.fullbrightHideDarkness;
             c.fullbrightFog = d.fullbrightFog;
             Config.save();
+        } else if (page == Page.DARK_MODE) {
+            Config.get().darkModeEnabled = new Config().darkModeEnabled;
+            Config.save();
         } else if (page == Page.THEMES) {
             Config.get().theme = "default";
             Config.save();
@@ -698,7 +718,7 @@ public class MenuScreen extends Screen {
         drawTopRight(g, t, mx, my);
         if (page == Page.THEMES) {
             drawThemes(g, t, mx, my);
-        } else if (page == Page.MODS) {
+        } else if (isGrid()) {
             drawGrid(g, t, mx, my);
         } else {
             drawEntries(g, t, mx, my);
@@ -743,9 +763,11 @@ public class MenuScreen extends Screen {
         text(g, "Client", sx + SIDEBAR_PAD + 2, sy + 27, t.muted());
         Draw.fill(g, sx + SIDEBAR_PAD, sy + 40, sx + sw - SIDEBAR_PAD, sy + 41, t.divider());
 
-        sideItem(g, t, mx, my, itemY(0), "Mods", Draw.WINDOW, page != Page.THEMES);
+        sideItem(g, t, mx, my, itemY(0), "Mods", Draw.WINDOW,
+                page != Page.THEMES && page != Page.VISUAL);
         sideItem(g, t, mx, my, itemY(1), "Themes", Draw.HALF_CIRCLE, page == Page.THEMES);
         sideItem(g, t, mx, my, itemY(2), "Edit HUD", Draw.MOVE, false);
+        sideItem(g, t, mx, my, itemY(3), "Visual", Draw.MOON, page == Page.VISUAL);
     }
 
     private void sideItem(GuiGraphics g, Theme t, int mx, int my, int y, String label,
@@ -777,7 +799,7 @@ public class MenuScreen extends Screen {
         }
 
         // reset pill
-        if (page != Page.MODS) {
+        if (!isGrid()) {
             Draw.roundRect(g, resetX, searchY, resetW, SEARCH_H, SEARCH_H / 2, t.pill());
             if (Draw.in(mx, my, resetX, searchY, resetW, SEARCH_H)) {
                 Draw.roundRect(g, resetX, searchY, resetW, SEARCH_H, SEARCH_H / 2, 0x20FFFFFF);
@@ -860,6 +882,7 @@ public class MenuScreen extends Screen {
             case ARMOR -> { title = "Armor HUD"; desc = "Equipment, durability, arrows and free slots."; }
             case ZOOM -> { title = "Zoom"; desc = "Customize your zoom behaviour and controls."; }
             case FULLBRIGHT -> { title = "Fullbright"; desc = "Adjust gamma, darkness and fog brightness."; }
+            case DARK_MODE -> { title = "Dark Mode"; desc = "Default Dark Mode textures, no reload needed."; }
             default -> { title = "CPS"; desc = "Show how many times per second you click."; }
         }
         int hy = bodyY - scroll;

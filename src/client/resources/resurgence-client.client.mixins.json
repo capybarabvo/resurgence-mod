@@ -6,6 +6,10 @@
   "client": [
     "AbstractClientPlayerMixin",
     "ChatComponentMixin",
+    "DarkLoadingMixin",
+    "DarkSpriteMixin",
+    "DarkTextMixin",
+    "DarkTextureMixin",
     "FogRendererMixin",
     "GameRendererMixin",
     "GuiMixin",

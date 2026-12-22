@@ -243,6 +243,9 @@ public final class Config {
     public int autoGgDelay = 1;
     public String[] autoGgTriggers = {"winner", "game over", "victory", "you won", "has won the game", "1st killer"};
 
+    // Dark Mode module (Visual)
+    public boolean darkModeEnabled = false;
+
     // Chat Timestamps module
     public boolean chatTimestampsEnabled = false;
     public boolean chatTimestamps24h = true;

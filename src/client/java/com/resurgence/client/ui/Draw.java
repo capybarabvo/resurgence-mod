@@ -80,6 +80,9 @@ public final class Draw {
         return (d >= 3.9 && d <= 5.4) || (d < 3.9 && x >= 5.5);
     };
 
+    public static final Icon MOON = (x, y) ->
+            Math.hypot(x - 5.5, y - 5.5) <= 5.2 && Math.hypot(x - 8.3, y - 3.4) > 4.4;
+
     public static final Icon WINDOW = (x, y) -> {
         boolean outer = rr(x, y, 0, 1, 11, 10, 1.8);
         boolean inner = rr(x, y, 1, 2, 10, 9, 0.8);

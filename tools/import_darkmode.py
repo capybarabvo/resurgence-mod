@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Imports the Default Dark Mode resource pack (by nebulr, CC BY-NC-SA 4.0) into the mod.
+
+    python3 -I tools/import_darkmode.py <checkout of nebuIr/Default-Dark-Mode at tag 2026.2.0>
+
+The images are copied byte for byte; only their place changes, so that the dark copy of a texture can
+exist next to the normal one and DarkMode can switch between them without reloading resources.
+
+index.txt, one line per texture:
+    T <namespace> <path>   a texture file, e.g. minecraft textures/gui/container/inventory.png
+    S <namespace> <name>   a sprite of the vanilla GUI atlas, e.g. minecraft widget/button
+    J jei <name>           a sprite of JEI's own GUI atlas
+"""
+import shutil
+import sys
+from pathlib import Path
+
+pack = Path(sys.argv[1])
+root = Path(__file__).resolve().parent.parent / "src/client/resources/assets/resurgence-client"
+textures = root / "textures"
+info = root / "darkmode"
+JEI = "textures/jei/atlas/gui/"
+SPRITES = "textures/gui/sprites/"
+
+for old in (textures / "darkmode", textures / "darkmode_sprites", textures / "jei", info):
+    shutil.rmtree(old, ignore_errors=True)
+
+index = []
+for source in sorted((pack / "assets").rglob("*")):
+    if not source.is_file():
+        continue
+    namespace, *rest = source.relative_to(pack / "assets").parts
+    path = "/".join(rest)
+    if source.name.upper().startswith(("LICENSE", "LICENCE", "CREDITS")):
+        target = info / "licenses" / namespace / source.name
+    elif path.endswith((".png", ".png.mcmeta")):
+        if path.startswith(SPRITES):
+            kind, name = "S", path[len(SPRITES):]
+            target = textures / "darkmode_sprites" / namespace / name
+        elif namespace == "jei" and path.startswith(JEI):
+            kind, name = "J", path[len(JEI):]
+            target = textures / "jei/atlas/gui/darkmode" / namespace / name
+        else:
+            kind, name = "T", path
+            target = textures / "darkmode" / namespace / path.removeprefix("textures/")
+        if path.endswith(".png"):
+            index.append(f"{kind} {namespace} {name if kind == 'T' else name[:-4]}")
+    else:
+        continue  # readmes, shaders, OptiFine and Adorn data: see THIRD_PARTY_NOTICES.txt
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+
+info.mkdir(parents=True, exist_ok=True)
+(info / "index.txt").write_text("\n".join(index) + "\n")
+shutil.copyfile(pack / "LICENSE.txt", info / "LICENSE-Default-Dark-Mode.txt")
+print(len(index), "textures")
+
+atlas = root.parent / "minecraft/atlases/gui.json"
+atlas.parent.mkdir(parents=True, exist_ok=True)
+atlas.write_text('{\n  "sources": [\n    {\n      "type": "minecraft:directory",\n'
+                 '      "source": "darkmode_sprites",\n      "prefix": "darkmode_sprites/"\n    }\n  ]\n}\n')
