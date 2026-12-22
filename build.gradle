@@ -22,6 +22,17 @@ repositories {
 	}
 }
 
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"resurgence-client" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
 // Client game test (src/gametest): ./gradlew runClientGameTest, never part of the built mod.
 fabricApi {
 	configureTests {
