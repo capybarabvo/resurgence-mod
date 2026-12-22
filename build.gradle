@@ -23,32 +23,9 @@ repositories {
 }
 
 loom {
-	runs {
-		clientGameTest {
-			// A mixin that stops finding its target fails the test instead of being skipped silently.
-			vmArg '-Dmixin.debug.countInjections=true'
-		}
-	}
-}
-
-loom {
-	splitEnvironmentSourceSets()
-
-	mods {
-		"resurgence-client" {
-			sourceSet sourceSets.main
-			sourceSet sourceSets.client
-		}
-	}
-}
-
-// Client game test (src/gametest): ./gradlew runClientGameTest, never part of the built mod.
-fabricApi {
-	configureTests {
-		createSourceSet = true
-		modId = 'resurgence-client-test'
-		enableGameTests = false
-		eula = true
+	// A mixin that stops finding its target fails the test instead of being skipped silently.
+	runs.matching { it.name == 'clientGameTest' }.configureEach {
+		vmArg '-Dmixin.debug.countInjections=true'
 	}
 }
 
