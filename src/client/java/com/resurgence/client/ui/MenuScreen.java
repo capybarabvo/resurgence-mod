@@ -30,8 +30,8 @@ import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 public class MenuScreen extends Screen {
-    /** MODS is the grid with all the mods, VISUAL the same grid with only the visual ones; FPS and CPS are the settings pages opened from the gear. */
-    private enum Page { MODS, FPS, CPS, CROSSHAIR, MEDIA, INVENTORY, POTIONS, ARMOR, ZOOM, FULLBRIGHT, DARK_MODE, VISUAL, THEMES }
+    /** MODS is the grid with all the mods; FPS and CPS are the settings pages opened from the gear. */
+    private enum Page { MODS, FPS, CPS, CROSSHAIR, MEDIA, INVENTORY, POTIONS, ARMOR, ZOOM, FULLBRIGHT, DARK_MODE, THEMES }
 
     private enum Kind { TOGGLE, STEPPER, CYCLE }
 
@@ -94,9 +94,6 @@ public class MenuScreen extends Screen {
             new ModDef("Dark Mode", Page.DARK_MODE, Draw.MOON,
                     () -> Config.get().darkModeEnabled, v -> Config.get().darkModeEnabled = v));
 
-    /** The cards of the Visual category. */
-    private static final List<Page> VISUAL_PAGES =
-            List.of(Page.CROSSHAIR, Page.ZOOM, Page.FULLBRIGHT, Page.DARK_MODE);
 
     // Layout
     private static final int PANEL_R = 18;
@@ -342,11 +339,8 @@ public class MenuScreen extends Screen {
         shown.clear();
         String q = searchText.trim().toLowerCase();
 
-        if (isGrid()) {
+        if (page == Page.MODS) {
             for (ModDef m : MODS) {
-                if (page == Page.VISUAL && !VISUAL_PAGES.contains(m.page())) {
-                    continue;
-                }
                 if (q.isEmpty() || m.name().toLowerCase().contains(q)) {
                     shown.add(m);
                 }
@@ -409,12 +403,8 @@ public class MenuScreen extends Screen {
 
     // ------------------------------------------------------------------ setup
 
-    private boolean isGrid() {
-        return page == Page.MODS || page == Page.VISUAL;
-    }
-
     private boolean isSettingsPage() {
-        return !isGrid() && page != Page.THEMES;
+        return page != Page.MODS && page != Page.THEMES;
     }
 
     private int itemY(int index) {
@@ -456,7 +446,6 @@ public class MenuScreen extends Screen {
         hot(sx + SIDEBAR_PAD, itemY(1), sw - SIDEBAR_PAD * 2, ITEM_H, () -> go(Page.THEMES));
         hot(sx + SIDEBAR_PAD, itemY(2), sw - SIDEBAR_PAD * 2, ITEM_H,
                 () -> Minecraft.getInstance().setScreen(new HudEditScreen()));
-        hot(sx + SIDEBAR_PAD, itemY(3), sw - SIDEBAR_PAD * 2, ITEM_H, () -> go(Page.VISUAL));
 
         // back arrow (settings pages only): returns to the mod grid
         if (isSettingsPage()) {
@@ -464,7 +453,7 @@ public class MenuScreen extends Screen {
         }
 
         // reset (only on settings pages and themes)
-        if (!isGrid()) {
+        if (page != Page.MODS) {
             hot(resetX, searchY, resetW, SEARCH_H, this::resetPage);
         }
 
@@ -505,7 +494,7 @@ public class MenuScreen extends Screen {
                     Config.save();
                 });
             }
-        } else if (isGrid()) {
+        } else if (page == Page.MODS) {
             int w = modW();
             for (int i = 0; i < shown.size(); i++) {
                 ModDef m = shown.get(i);
@@ -718,7 +707,7 @@ public class MenuScreen extends Screen {
         drawTopRight(g, t, mx, my);
         if (page == Page.THEMES) {
             drawThemes(g, t, mx, my);
-        } else if (isGrid()) {
+        } else if (page == Page.MODS) {
             drawGrid(g, t, mx, my);
         } else {
             drawEntries(g, t, mx, my);
@@ -763,11 +752,9 @@ public class MenuScreen extends Screen {
         text(g, "Client", sx + SIDEBAR_PAD + 2, sy + 27, t.muted());
         Draw.fill(g, sx + SIDEBAR_PAD, sy + 40, sx + sw - SIDEBAR_PAD, sy + 41, t.divider());
 
-        sideItem(g, t, mx, my, itemY(0), "Mods", Draw.WINDOW,
-                page != Page.THEMES && page != Page.VISUAL);
+        sideItem(g, t, mx, my, itemY(0), "Mods", Draw.WINDOW, page != Page.THEMES);
         sideItem(g, t, mx, my, itemY(1), "Themes", Draw.HALF_CIRCLE, page == Page.THEMES);
         sideItem(g, t, mx, my, itemY(2), "Edit HUD", Draw.MOVE, false);
-        sideItem(g, t, mx, my, itemY(3), "Visual", Draw.MOON, page == Page.VISUAL);
     }
 
     private void sideItem(GuiGraphics g, Theme t, int mx, int my, int y, String label,
@@ -799,7 +786,7 @@ public class MenuScreen extends Screen {
         }
 
         // reset pill
-        if (!isGrid()) {
+        if (page != Page.MODS) {
             Draw.roundRect(g, resetX, searchY, resetW, SEARCH_H, SEARCH_H / 2, t.pill());
             if (Draw.in(mx, my, resetX, searchY, resetW, SEARCH_H)) {
                 Draw.roundRect(g, resetX, searchY, resetW, SEARCH_H, SEARCH_H / 2, 0x20FFFFFF);
