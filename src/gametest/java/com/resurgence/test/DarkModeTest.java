@@ -20,6 +20,7 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /** Runs a real client: checks that every dark texture is reachable and takes pictures of the screens. */
 public class DarkModeTest implements FabricClientGameTest {
@@ -164,6 +165,30 @@ public class DarkModeTest implements FabricClientGameTest {
         if (mc.getOverlay() != null) {
             problems.add("a loading screen appeared");
         }
+        // The setting is written to the config file and read back, as after a restart.
+        for (boolean value : new boolean[] {true, false}) {
+            Config.get().darkModeEnabled = value;
+            Config.save();
+            Config.get().darkModeEnabled = !value;
+            Config.load();
+            if (Config.get().darkModeEnabled != value) {
+                problems.add("setting not persisted: " + value);
+            }
+        }
+
+        // For the other installed mods: how many of the pack's textures they still ship under those names.
+        Map<String, int[]> used = new TreeMap<>();
+        for (Identifier normal : DarkMode.textures().keySet()) {
+            String mod = normal.getNamespace();
+            if (!mod.equals("minecraft") && !mod.equals("jei") && FabricLoader.getInstance().isModLoaded(mod)) {
+                int[] count = used.computeIfAbsent(mod, k -> new int[2]);
+                count[0] += mc.getResourceManager().getResource(normal).isPresent() ? 1 : 0;
+                count[1]++;
+            }
+        }
+        used.forEach((mod, count) -> LoggerFactory.getLogger("dark-mode-test")
+                .info("DARK MODE: {} still has {} of the {} textures covered", mod, count[0], count[1]));
+
         if (!problems.isEmpty()) {
             throw new AssertionError(String.join("\n", problems));
         }
