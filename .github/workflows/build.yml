@@ -46,7 +46,7 @@ jobs:
           java-version: '25'
           distribution: 'microsoft'
       - name: run client game test
-        run: chmod +x ./gradlew && ./gradlew tasks --all ${{ matrix.flags }} --no-configuration-cache | grep -i -E 'gametest|^run' ; xvfb-run -a ./gradlew runClientGameTest ${{ matrix.flags }} --no-configuration-cache
+        run: chmod +x ./gradlew && xvfb-run -a ./gradlew runClientGameTest ${{ matrix.flags }} --no-configuration-cache
       - name: screenshots and log
         if: always()
         uses: actions/upload-artifact@v7

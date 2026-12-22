@@ -22,6 +22,16 @@ repositories {
 	}
 }
 
+// Client game test (src/gametest): ./gradlew runClientGameTest, never part of the built mod.
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = 'resurgence-client-test'
+		enableGameTests = false
+		eula = true
+	}
+}
+
 loom {
 	// A mixin that stops finding its target fails the test instead of being skipped silently.
 	runs.matching { it.name == 'clientGameTest' }.configureEach {
