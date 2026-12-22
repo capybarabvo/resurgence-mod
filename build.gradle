@@ -50,8 +50,9 @@ sourceSets.gametest {
 }
 
 loom {
-	// A mixin that stops finding its target fails the test instead of being skipped silently.
-	runs.matching { it.name == 'clientGameTest' }.configureEach {
+	// A mixin that stops finding its target fails the test instead of being skipped silently. Not with
+	// other mods: some of them (Sodium) carry hooks that are meant to find nothing on Fabric.
+	runs.matching { it.name == 'clientGameTest' && !project.hasProperty('compatTest') }.configureEach {
 		vmArg '-Dmixin.debug.countInjections=true'
 	}
 }

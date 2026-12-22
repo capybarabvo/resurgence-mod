@@ -23,7 +23,9 @@ import java.util.Map;
 public class DarkModeTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
-        MixinEnvironment.getCurrentEnvironment().audit(); // applies every mixin now, so a wrong target fails here
+        if (!FabricLoader.getInstance().isModLoaded("sodium")) {
+            MixinEnvironment.getCurrentEnvironment().audit(); // applies every mixin now, so a wrong target fails here
+        }
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             context.waitTicks(40);
