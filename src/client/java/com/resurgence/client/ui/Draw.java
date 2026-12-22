@@ -157,11 +157,34 @@ public final class Draw {
 
     public static final Icon PREVIOUS = (x, y) -> (x >= 3.5 && x <= 9.0 && Math.abs(y - 5.5) <= (x - 3.5) * 0.65)
             || rr(x, y, 1.8, 1.9, 3.4, 9.1, 0.6);
-
     public static final Icon MINUS = (x, y) -> seg(x, y, 3.5, 5.5, 7.5, 5.5) <= 1.0;
 
     public static final Icon PLUS = (x, y) ->
             seg(x, y, 3.5, 5.5, 7.5, 5.5) <= 1.0 || seg(x, y, 5.5, 3.5, 5.5, 7.5) <= 1.0;
+
+    public static final Icon GRID = (x, y) -> {
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                if (rr(x, y, 0.5 + i * 3.5, 0.5 + j * 3.5, 3.5 + i * 3.5, 3.5 + j * 3.5, 0.8)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+
+    public static final Icon FLASK = (x, y) ->
+            seg(x, y, 3.6, 1.0, 7.4, 1.0) <= 0.7
+                    || seg(x, y, 4.4, 1.0, 4.4, 4.2) <= 0.6 || seg(x, y, 6.6, 1.0, 6.6, 4.2) <= 0.6
+                    || seg(x, y, 4.4, 4.2, 2.0, 9.6) <= 0.7 || seg(x, y, 6.6, 4.2, 9.0, 9.6) <= 0.7
+                    || seg(x, y, 2.0, 9.6, 9.0, 9.6) <= 0.7
+                    || (y >= 7.0 && y <= 9.6 && Math.abs(x - 5.5) <= (y - 4.2) * 0.44);
+
+    public static final Icon SHIELD = (x, y) -> {
+        boolean outer = y >= 0.6 && y <= 10.6 && Math.abs(x - 5.5) <= (y <= 5.0 ? 4.5 : 4.5 * (10.6 - y) / 5.6);
+        boolean inner = y >= 1.8 && y <= 9.0 && Math.abs(x - 5.5) <= (y <= 5.0 ? 3.3 : 3.3 * (9.0 - y) / 4.0);
+        return outer && (!inner || x >= 5.5);
+    };
 
     // ------------------------------------------------------------------ faded primitives
 

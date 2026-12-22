@@ -2,9 +2,8 @@ package com.resurgence.client;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.resurgence.ResurgenceClient;
+import com.resurgence.client.hud.ArmorHud;
 import com.resurgence.client.zoom.TransitionType;
 import com.resurgence.client.zoom.ZoomOptions;
 import net.fabricmc.loader.api.FabricLoader;
@@ -12,6 +11,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /** Settings stored in .minecraft/config/resurgence.json */
@@ -73,27 +73,139 @@ public final class Config {
     public boolean mediaBackground = true;
     public boolean mediaProgress = true;
 
-    // Chat Timestamps module (no menu page yet)
-    public boolean chatTimestampsEnabled = false;
-    public boolean chatTimestamps24h = true;
-    public boolean chatTimestampsSeconds = false;
+    // Inventory HUD (opacity and scale are percentages)
+    public boolean invHudEnabled = false;
+    public int invHudX = 8;
+    public int invHudY = 96;
+    public int invHudScale = 100;
+    public boolean invHudBackground = true;
+    public int invHudOpacity = 60;
+    public boolean invHudMini = false;
+    public boolean invHudVertical = false;
+    public boolean invHudAnimated = true;
+    public boolean invHudHideWhenEmpty = false;
+    public boolean invHudShowWithDebug = false;
 
-    // Auto GG (no menu page yet, off by default)
-    public boolean autoGgEnabled = false;
-    public String autoGgMessage = "gg";
-    public int autoGgDelay = 1;
-    public List<String> autoGgTriggers = new ArrayList<>(List.of(
-            "winner", "game over", "victory", "you won", "has won the game", "1st killer"));
+    // Potion HUD
+    public boolean potionHudEnabled = false;
+    public int potionHudX = 254;
+    public int potionHudY = 8;
+    public int potionHudScale = 100;
+    public boolean potionHudBackground = true;
+    public int potionHudOpacity = 60;
+    public boolean potionHudMini = false;
+    public boolean potionHudHorizontal = false;
+    /** Extra space between effects, -5..5. */
+    public int potionHudGap = 0;
+    /** Time left that fills the whole bar in mini mode. */
+    public int potionHudBarSeconds = 60;
+    public boolean potionHudShowHidden = false;
+    public boolean potionHudAllLevels = false;
+    public boolean potionHudShowWithDebug = false;
+    /** Registry names of effects that are never shown, like "minecraft:night_vision". */
+    public List<String> potionHudHiddenEffects = new ArrayList<>();
 
-    // Fullbright module
-    public boolean fullbrightEnabled = false;
-    /** Brightness in percent (vanilla stops at 100). */
-    public int fullbrightGamma = 400;
-    public boolean fullbrightHideDarkness = true;
-    /** How much the fog colour is brightened, 0..100. */
-    public int fullbrightFog = 0;
+    // Armor HUD
+    public boolean armorHudEnabled = false;
+    public int armorHudX = 184;
+    public int armorHudY = 40;
+    public int armorHudScale = 100;
+    public boolean armorHudBackground = true;
+    public int armorHudOpacity = 60;
+    /** true = one box with every part, false = each part has its own position. */
+    public boolean armorHudMoveAll = true;
+    public int[] armorPartX = defaultPartX();
+    public int[] armorPartY = defaultPartY();
+    /** Index into ArmorHud.DURABILITY_TYPES. */
+    public int armorHudDurability = 0;
+    public boolean armorHudBars = true;
+    /** Damageable items with more durability left than this percentage are hidden (100 = never). */
+    public int armorHudHideAbove = 100;
+    public boolean armorHudShowEmpty = false;
+    public boolean armorHudItemCount = true;
+    public boolean armorHudArrowsWithoutWeapon = false;
+    public boolean armorHudShowWithDebug = false;
+    public boolean armorHudHelmet = true;
+    public boolean armorHudChestplate = true;
+    public boolean armorHudLeggings = true;
+    public boolean armorHudBoots = true;
+    public boolean armorHudMainHand = true;
+    public boolean armorHudOffHand = true;
+    public boolean armorHudArrows = true;
+    public boolean armorHudFreeSlots = true;
 
-    // Zoom module (the options of Zoomify)
+    private static int[] defaultPartX() {
+        int[] x = new int[ArmorHud.PARTS];
+        Arrays.fill(x, 184);
+        return x;
+    }
+
+    private static int[] defaultPartY() {
+        int[] y = new int[ArmorHud.PARTS];
+        for (int i = 0; i < y.length; i++) {
+            y[i] = 40 + i * 24;
+        }
+        return y;
+    }
+
+    /** Settings only: positions are reset from the Edit HUD screen. */
+    public static void resetInventoryHud() {
+        Config d = new Config();
+        instance.invHudEnabled = d.invHudEnabled;
+        instance.invHudScale = d.invHudScale;
+        instance.invHudBackground = d.invHudBackground;
+        instance.invHudOpacity = d.invHudOpacity;
+        instance.invHudMini = d.invHudMini;
+        instance.invHudVertical = d.invHudVertical;
+        instance.invHudAnimated = d.invHudAnimated;
+        instance.invHudHideWhenEmpty = d.invHudHideWhenEmpty;
+        instance.invHudShowWithDebug = d.invHudShowWithDebug;
+        save();
+    }
+
+    public static void resetPotionHud() {
+        Config d = new Config();
+        instance.potionHudEnabled = d.potionHudEnabled;
+        instance.potionHudScale = d.potionHudScale;
+        instance.potionHudBackground = d.potionHudBackground;
+        instance.potionHudOpacity = d.potionHudOpacity;
+        instance.potionHudMini = d.potionHudMini;
+        instance.potionHudHorizontal = d.potionHudHorizontal;
+        instance.potionHudGap = d.potionHudGap;
+        instance.potionHudBarSeconds = d.potionHudBarSeconds;
+        instance.potionHudShowHidden = d.potionHudShowHidden;
+        instance.potionHudAllLevels = d.potionHudAllLevels;
+        instance.potionHudShowWithDebug = d.potionHudShowWithDebug;
+        instance.potionHudHiddenEffects = d.potionHudHiddenEffects;
+        save();
+    }
+
+    public static void resetArmorHud() {
+        Config d = new Config();
+        instance.armorHudEnabled = d.armorHudEnabled;
+        instance.armorHudScale = d.armorHudScale;
+        instance.armorHudBackground = d.armorHudBackground;
+        instance.armorHudOpacity = d.armorHudOpacity;
+        instance.armorHudMoveAll = d.armorHudMoveAll;
+        instance.armorHudDurability = d.armorHudDurability;
+        instance.armorHudBars = d.armorHudBars;
+        instance.armorHudHideAbove = d.armorHudHideAbove;
+        instance.armorHudShowEmpty = d.armorHudShowEmpty;
+        instance.armorHudItemCount = d.armorHudItemCount;
+        instance.armorHudArrowsWithoutWeapon = d.armorHudArrowsWithoutWeapon;
+        instance.armorHudShowWithDebug = d.armorHudShowWithDebug;
+        instance.armorHudHelmet = d.armorHudHelmet;
+        instance.armorHudChestplate = d.armorHudChestplate;
+        instance.armorHudLeggings = d.armorHudLeggings;
+        instance.armorHudBoots = d.armorHudBoots;
+        instance.armorHudMainHand = d.armorHudMainHand;
+        instance.armorHudOffHand = d.armorHudOffHand;
+        instance.armorHudArrows = d.armorHudArrows;
+        instance.armorHudFreeSlots = d.armorHudFreeSlots;
+        save();
+    }
+
+    // Zoom module
     public boolean zoomEnabled = false;
     public int zoomInitial = 4;
     public double zoomInTime = 1.0;
@@ -118,6 +230,23 @@ public final class Config {
     public double zoomSecondaryInTime = 10.0;
     public double zoomSecondaryOutTime = 1.0;
     public boolean zoomSecondaryHideHud = true;
+
+    // Fullbright module
+    public boolean fullbrightEnabled = false;
+    public int fullbrightGamma = 400;
+    public boolean fullbrightHideDarkness = true;
+    public int fullbrightFog = 0;
+
+    // Auto GG module
+    public boolean autoGgEnabled = false;
+    public String autoGgMessage = "gg";
+    public int autoGgDelay = 1;
+    public String[] autoGgTriggers = {"winner", "game over", "victory", "you won", "has won the game", "1st killer"};
+
+    // Chat Timestamps module
+    public boolean chatTimestampsEnabled = false;
+    public boolean chatTimestamps24h = true;
+    public boolean chatTimestampsSeconds = false;
 
     public static Config get() {
         return instance;
@@ -164,74 +293,6 @@ public final class Config {
         save();
     }
 
-    public static void resetFullbright() {
-        Config d = new Config();
-        instance.fullbrightEnabled = d.fullbrightEnabled;
-        instance.fullbrightGamma = d.fullbrightGamma;
-        instance.fullbrightHideDarkness = d.fullbrightHideDarkness;
-        instance.fullbrightFog = d.fullbrightFog;
-        save();
-    }
-
-    public static void resetZoom() {
-        Config d = new Config();
-        instance.zoomEnabled = d.zoomEnabled;
-        instance.zoomInitial = d.zoomInitial;
-        instance.zoomInTime = d.zoomInTime;
-        instance.zoomOutTime = d.zoomOutTime;
-        instance.zoomInTransition = d.zoomInTransition;
-        instance.zoomOutTransition = d.zoomOutTransition;
-        instance.zoomAffectHandFov = d.zoomAffectHandFov;
-        instance.zoomRetainSteps = d.zoomRetainSteps;
-        instance.zoomScroll = d.zoomScroll;
-        instance.zoomScrollSteps = d.zoomScrollSteps;
-        instance.zoomPerStep = d.zoomPerStep;
-        instance.zoomScrollSmoothness = d.zoomScrollSmoothness;
-        instance.zoomKeyBehaviour = d.zoomKeyBehaviour;
-        instance.zoomKeybindScrolling = d.zoomKeybindScrolling;
-        instance.zoomRelativeSensitivity = d.zoomRelativeSensitivity;
-        instance.zoomRelativeBobbing = d.zoomRelativeBobbing;
-        instance.zoomCinematic = d.zoomCinematic;
-        instance.zoomSpyglassBehaviour = d.zoomSpyglassBehaviour;
-        instance.zoomOverlayVisibility = d.zoomOverlayVisibility;
-        instance.zoomSoundBehaviour = d.zoomSoundBehaviour;
-        instance.zoomSecondaryAmount = d.zoomSecondaryAmount;
-        instance.zoomSecondaryInTime = d.zoomSecondaryInTime;
-        instance.zoomSecondaryOutTime = d.zoomSecondaryOutTime;
-        instance.zoomSecondaryHideHud = d.zoomSecondaryHideHud;
-        save();
-    }
-
-    /** Gson leaves null for a missing or unknown enum name, and hand edits can be out of range. */
-    private void sanitizeModules() {
-        Config d = new Config();
-        if (autoGgMessage == null) autoGgMessage = d.autoGgMessage;
-        if (autoGgTriggers == null) autoGgTriggers = d.autoGgTriggers;
-        if (zoomInTransition == null) zoomInTransition = d.zoomInTransition;
-        if (zoomOutTransition == null) zoomOutTransition = d.zoomOutTransition;
-        if (zoomKeyBehaviour == null) zoomKeyBehaviour = d.zoomKeyBehaviour;
-        if (zoomSpyglassBehaviour == null) zoomSpyglassBehaviour = d.zoomSpyglassBehaviour;
-        if (zoomOverlayVisibility == null) zoomOverlayVisibility = d.zoomOverlayVisibility;
-        if (zoomSoundBehaviour == null) zoomSoundBehaviour = d.zoomSoundBehaviour;
-        fullbrightGamma = range(fullbrightGamma, 100, 1500);
-        fullbrightFog = range(fullbrightFog, 0, 100);
-        zoomInitial = range(zoomInitial, 1, 10);
-        zoomInTime = range(zoomInTime, 0.1, 5.0);
-        zoomOutTime = range(zoomOutTime, 0.1, 5.0);
-        zoomScrollSteps = range(zoomScrollSteps, 0, 30);
-        zoomPerStep = range(zoomPerStep, 100, 300);
-        zoomScrollSmoothness = range(zoomScrollSmoothness, 0, 100);
-        zoomRelativeSensitivity = range(zoomRelativeSensitivity, 0, 150);
-        zoomCinematic = range(zoomCinematic, 0, 500);
-        zoomSecondaryAmount = range(zoomSecondaryAmount, 2, 10);
-        zoomSecondaryInTime = range(zoomSecondaryInTime, 6.0, 30.0);
-        zoomSecondaryOutTime = range(zoomSecondaryOutTime, 0.1, 5.0);
-    }
-
-    private static double range(double v, double lo, double hi) {
-        return Double.isNaN(v) ? lo : Math.max(lo, Math.min(hi, v));
-    }
-
     /** Moves every HUD module back to its default place (used by the Edit HUD screen). */
     public static void resetPositions() {
         instance.fpsX = 8;
@@ -240,6 +301,15 @@ public final class Config {
         instance.cpsY = 30;
         instance.mediaX = 8;
         instance.mediaY = 52;
+        Config d = new Config();
+        instance.invHudX = d.invHudX;
+        instance.invHudY = d.invHudY;
+        instance.potionHudX = d.potionHudX;
+        instance.potionHudY = d.potionHudY;
+        instance.armorHudX = d.armorHudX;
+        instance.armorHudY = d.armorHudY;
+        instance.armorPartX = d.armorPartX;
+        instance.armorPartY = d.armorPartY;
         save();
     }
 
@@ -279,7 +349,39 @@ public final class Config {
         instance.crosshairSize = range(instance.crosshairSize, 1, 40);
         instance.crosshairThickness = range(instance.crosshairThickness, 1, 8);
         instance.crosshairGap = range(instance.crosshairGap, 0, 30);
-        instance.sanitizeModules();
+        instance.invHudX = clamp(instance.invHudX);
+        instance.invHudY = clamp(instance.invHudY);
+        instance.invHudScale = range(instance.invHudScale, 50, 200);
+        instance.invHudOpacity = range(instance.invHudOpacity, 0, 100);
+        instance.potionHudX = clamp(instance.potionHudX);
+        instance.potionHudY = clamp(instance.potionHudY);
+        instance.potionHudScale = range(instance.potionHudScale, 50, 200);
+        instance.potionHudOpacity = range(instance.potionHudOpacity, 0, 100);
+        instance.potionHudGap = range(instance.potionHudGap, -5, 5);
+        instance.potionHudBarSeconds = range(instance.potionHudBarSeconds, 10, 600);
+        if (instance.potionHudHiddenEffects == null) {
+            instance.potionHudHiddenEffects = new ArrayList<>();
+        }
+        instance.armorHudX = clamp(instance.armorHudX);
+        instance.armorHudY = clamp(instance.armorHudY);
+        instance.armorHudScale = range(instance.armorHudScale, 50, 200);
+        instance.armorHudOpacity = range(instance.armorHudOpacity, 0, 100);
+        instance.armorHudDurability = range(instance.armorHudDurability, 0, ArmorHud.DURABILITY_TYPES.length - 1);
+        instance.armorHudHideAbove = range(instance.armorHudHideAbove, 0, 100);
+        if (instance.armorPartX == null || instance.armorPartX.length != ArmorHud.PARTS) {
+            instance.armorPartX = defaultPartX();
+        }
+        if (instance.armorPartY == null || instance.armorPartY.length != ArmorHud.PARTS) {
+            instance.armorPartY = defaultPartY();
+        }
+        // Gson leaves null behind for a name it does not know.
+        Config d = new Config();
+        if (instance.zoomInTransition == null) instance.zoomInTransition = d.zoomInTransition;
+        if (instance.zoomOutTransition == null) instance.zoomOutTransition = d.zoomOutTransition;
+        if (instance.zoomKeyBehaviour == null) instance.zoomKeyBehaviour = d.zoomKeyBehaviour;
+        if (instance.zoomSpyglassBehaviour == null) instance.zoomSpyglassBehaviour = d.zoomSpyglassBehaviour;
+        if (instance.zoomOverlayVisibility == null) instance.zoomOverlayVisibility = d.zoomOverlayVisibility;
+        if (instance.zoomSoundBehaviour == null) instance.zoomSoundBehaviour = d.zoomSoundBehaviour;
         save();
     }
 
@@ -291,28 +393,9 @@ public final class Config {
         return Math.max(0, Math.min(v, 4000));
     }
 
-    /**
-     * Keeps the settings this version does not know (for example of modules that are not in this build),
-     * so saving never deletes them from resurgence.json.
-     */
-    static JsonObject merge(String old, JsonObject current) {
-        if (old == null) {
-            return current;
-        }
-        try {
-            JsonObject out = JsonParser.parseString(old).getAsJsonObject();
-            current.entrySet().forEach(e -> out.add(e.getKey(), e.getValue()));
-            return out;
-        } catch (RuntimeException e) {
-            return current; // not a JSON object: nothing to keep
-        }
-    }
-
     public static void save() {
         try {
-            Path f = file();
-            String old = Files.exists(f) ? Files.readString(f) : null;
-            Files.writeString(f, GSON.toJson(merge(old, GSON.toJsonTree(instance).getAsJsonObject())));
+            Files.writeString(file(), GSON.toJson(instance));
         } catch (Exception e) {
             ResurgenceClient.LOGGER.warn("Could not write resurgence.json", e);
         }

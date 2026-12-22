@@ -37,3 +37,6 @@ perf-harness/*.class
 *.local
 secrets/
 credentials/
+
+# Minecraft local development files
+/run/

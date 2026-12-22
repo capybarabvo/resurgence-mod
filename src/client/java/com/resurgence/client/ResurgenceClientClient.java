@@ -3,6 +3,7 @@ package com.resurgence.client;
 import com.resurgence.ResurgenceClient;
 import com.resurgence.client.hud.CrosshairHud;
 import com.resurgence.client.hud.Hud;
+import com.resurgence.client.hud.MediaControls;
 import com.resurgence.client.modules.Modules;
 import net.fabricmc.api.ClientModInitializer;
 
@@ -12,6 +13,7 @@ public class ResurgenceClientClient implements ClientModInitializer {
 		Config.load();
 		Keybinds.register();
 		Hud.register();
+		MediaControls.register();
 		CrosshairHud.register();
 		Modules.register();
 		ResurgenceClient.LOGGER.info("Resurgence Client loaded");

@@ -7,7 +7,11 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -23,7 +27,26 @@ import java.util.concurrent.TimeUnit;
 public final class MediaPlayer {
     private MediaPlayer() {}
 
-    public record Track(String title, String artist, boolean playing, double pos, double len, long stamp) {}
+    /** What the player says it accepts (bits of Track.controls). */
+    public static final int CAN_TOGGLE = 1, CAN_NEXT = 2, CAN_PREVIOUS = 4, CAN_SEEK = 8, CAN_ALL = 15;
+
+    public record Track(String title, String artist, boolean playing, double pos, double len, long stamp,
+                        int controls) {
+        public boolean can(int control) {
+            return (controls & control) != 0;
+        }
+
+        /** Seeking needs a player that allows it and a known length (not a live stream). */
+        public boolean seekable() {
+            return can(CAN_SEEK) && len > 0.5;
+        }
+
+        /** Current position in seconds, moved forward since the last report while playing. */
+        public double position() {
+            double p = playing ? pos + (System.currentTimeMillis() - stamp) / 1000.0 : pos;
+            return Math.max(0.0, len > 0.5 ? Math.min(len, p) : p);
+        }
+    }
 
     private static final char SEP = '\u001f';
     private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase().contains("win");
@@ -71,46 +94,23 @@ public final class MediaPlayer {
         if (t.len() <= 0.5) {
             return -1f;
         }
-        return (float) Math.min(1.0, position(t) / t.len());
-    }
-
-    /** Seconds played right now (moves on between two readings). */
-    public static double position(Track t) {
-        double p = t.pos();
-        if (t.playing()) {
-            p += (System.currentTimeMillis() - t.stamp()) / 1000.0;
-        }
-        if (t.len() > 0.5) {
-            p = Math.min(p, t.len());
-        }
-        return Math.max(0.0, p);
-    }
-
-    /** "m:ss", or "h:mm:ss" from one hour on. */
-    public static String time(double seconds) {
-        long s = (long) Math.max(0, seconds);
-        String ss = (s % 60 < 10 ? "0" : "") + s % 60;
-        if (s < 3600) {
-            return s / 60 + ":" + ss;
-        }
-        long m = s / 60 % 60;
-        return s / 3600 + ":" + (m < 10 ? "0" : "") + m + ":" + ss;
-    }
-
-    /** Jumps to a fraction (0..1) of the track. Players that do not allow seeking ignore it. */
-    public static void seek(double fraction) {
-        Track t = track;
-        if (t == null || t.len() <= 0.5) {
-            return;
-        }
-        double target = Math.max(0.0, Math.min(1.0, fraction)) * t.len();
-        String s = String.format(java.util.Locale.ROOT, "%.1f", target);
-        command("seek:" + s, "position", s);
-        // show the new place at once, the next reading confirms or corrects it
-        track = new Track(t.title(), t.artist(), t.playing(), target, t.len(), System.currentTimeMillis());
+        return (float) (t.position() / t.len());
     }
 
     public static void playPause() { command("playpause", "play-pause"); }
+
+    /** Jumps to a position (seconds) in the current song or video. */
+    public static void seek(double seconds) {
+        Track t = track;
+        if (t == null || !t.seekable()) {
+            return;
+        }
+        double s = Math.max(0.0, Math.min(t.len(), seconds));
+        // Show the new position at once; the next report from the player confirms or corrects it.
+        track = new Track(t.title(), t.artist(), t.playing(), s, t.len(), System.currentTimeMillis(), t.controls());
+        String value = String.format(Locale.ROOT, "%.3f", s);
+        command("seek " + value, "position", value);
+    }
 
     public static void next() { command("next", "next"); }
 
@@ -125,12 +125,14 @@ public final class MediaPlayer {
                 if (WINDOWS) {
                     Path f = cmdFile;
                     if (f != null) {
-                        Files.writeString(f, win);
+                        // Written aside and moved, so the script never reads half a command.
+                        Path part = Files.createTempFile("resurgence-media", ".part");
+                        Files.writeString(part, win);
+                        Files.move(part, f, StandardCopyOption.REPLACE_EXISTING);
                     }
                 } else if (LINUX) {
-                    java.util.List<String> args = new java.util.ArrayList<>();
-                    args.add("playerctl");
-                    java.util.Collections.addAll(args, linux);
+                    List<String> args = new ArrayList<>(List.of("playerctl"));
+                    args.addAll(List.of(linux));
                     new ProcessBuilder(args).start().waitFor(2, TimeUnit.SECONDS);
                 }
             } catch (Exception ignored) {
@@ -203,11 +205,11 @@ public final class MediaPlayer {
                     if ($c -eq 'playpause') { [void](Await ($s.TryTogglePlayPauseAsync()) ([bool])) }
                     elseif ($c -eq 'next') { [void](Await ($s.TrySkipNextAsync()) ([bool])) }
                     elseif ($c -eq 'prev') { [void](Await ($s.TrySkipPreviousAsync()) ([bool])) }
-                    elseif ($c.StartsWith('seek:')) {
+                    elseif ($c.StartsWith('seek ')) {
                       $sec = [double]::Parse($c.Substring(5), [Globalization.CultureInfo]::InvariantCulture)
                       [void](Await ($s.TryChangePlaybackPositionAsync([long]($sec * 10000000))) ([bool]))
                     }
-                    $tick = 0
+                    $tick = 2
                   }
                 }
                 if ($tick -le 0) {
@@ -217,7 +219,14 @@ public final class MediaPlayer {
                     [Console]::Out.WriteLine('N')
                   } else {
                     $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
-                    $st = [int]$s.GetPlaybackInfo().PlaybackStatus
+                    $info = $s.GetPlaybackInfo()
+                    $st = [int]$info.PlaybackStatus
+                    $ct = $info.Controls
+                    $can = 0
+                    if ($ct.IsPlayPauseToggleEnabled -or $ct.IsPlayEnabled -or $ct.IsPauseEnabled) { $can += 1 }
+                    if ($ct.IsNextEnabled) { $can += 2 }
+                    if ($ct.IsPreviousEnabled) { $can += 4 }
+                    if ($ct.IsPlaybackPositionEnabled) { $can += 8 }
                     $tl = $s.GetTimelineProperties()
                     $pos = $tl.Position.TotalSeconds
                     if ($st -eq 4) { $pos += ([DateTimeOffset]::UtcNow - $tl.LastUpdatedTime).TotalSeconds }
@@ -226,7 +235,7 @@ public final class MediaPlayer {
                     if ($pos -lt 0) { $pos = 0 }
                     $title = ('' + $p.Title).Replace($sep, ' ').Replace("`r", ' ').Replace("`n", ' ')
                     $artist = ('' + $p.Artist).Replace($sep, ' ').Replace("`r", ' ').Replace("`n", ' ')
-                    [Console]::Out.WriteLine('T' + $sep + $title + $sep + $artist + $sep + $st + $sep + [Math]::Round($pos, 1) + $sep + [Math]::Round($end, 1))
+                    [Console]::Out.WriteLine('T' + $sep + $title + $sep + $artist + $sep + $st + $sep + [Math]::Round($pos, 1) + $sep + [Math]::Round($end, 1) + $sep + $can)
                   }
                   [Console]::Out.Flush()
                 }
@@ -285,7 +294,7 @@ public final class MediaPlayer {
 
     // ------------------------------------------------------------------ parsing (public for the tests)
 
-    /** "T<sep>title<sep>artist<sep>status<sep>pos<sep>end" or "N". Status 4 = playing. */
+    /** "T<sep>title<sep>artist<sep>status<sep>pos<sep>end<sep>controls" or "N". Status 4 = playing. */
     public static Track parseWindows(String line) {
         if (line == null) {
             return null;
@@ -298,7 +307,8 @@ public final class MediaPlayer {
         if (f[1].isBlank() && f[2].isBlank()) {
             return null;
         }
-        return new Track(f[1], f[2], "4".equals(f[3]), num(f[4]), num(f[5]), System.currentTimeMillis());
+        return new Track(f[1], f[2], "4".equals(f[3]), num(f[4]), num(f[5]), System.currentTimeMillis(),
+                f.length > 6 ? (int) num(f[6]) : CAN_ALL);
     }
 
     /** playerctl: title, artist, status, position (microseconds), length (microseconds). */
@@ -308,7 +318,7 @@ public final class MediaPlayer {
             return null;
         }
         return new Track(f[0], f[1], "Playing".equals(f[2]), num(f[3]) / 1_000_000.0, num(f[4]) / 1_000_000.0,
-                System.currentTimeMillis());
+                System.currentTimeMillis(), CAN_ALL);
     }
 
     private static double num(String s) {

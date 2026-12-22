@@ -6,13 +6,10 @@ import com.resurgence.client.ui.Draw;
 import com.resurgence.client.ui.HudEditScreen;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.ChatScreen;
 
 import java.util.ArrayDeque;
 
@@ -21,7 +18,35 @@ public final class Hud {
     private Hud() {}
 
     /** The movable modules (used by the Edit HUD screen). */
-    public enum Module { FPS, CPS, MEDIA }
+    public enum Module {
+        FPS, CPS, MEDIA, INVENTORY, POTIONS, ARMOR,
+        // used instead of ARMOR when "Move all" is off
+        ARMOR_HELMET(ArmorHud.HEAD), ARMOR_CHESTPLATE(ArmorHud.CHEST), ARMOR_LEGGINGS(ArmorHud.LEGS),
+        ARMOR_BOOTS(ArmorHud.FEET), ARMOR_MAIN_HAND(ArmorHud.MAIN_HAND), ARMOR_OFF_HAND(ArmorHud.OFF_HAND),
+        ARMOR_ARROWS(ArmorHud.ARROWS), ARMOR_FREE_SLOTS(ArmorHud.FREE_SLOTS);
+
+        /** ArmorHud part of a single-part module, -1 otherwise. */
+        final int armorPart;
+
+        Module() {
+            this(-1);
+        }
+
+        Module(int armorPart) {
+            this.armorPart = armorPart;
+        }
+    }
+
+    /** Session-only switch of the "toggle HUD" keys for Inventory, Potion and Armor HUD. */
+    private static boolean inventoryHudsHidden = false;
+
+    public static boolean inventoryHudsHidden() {
+        return inventoryHudsHidden;
+    }
+
+    public static void toggleInventoryHuds() {
+        inventoryHudsHidden = !inventoryHudsHidden;
+    }
 
     // ARGB colors (alpha must be set, otherwise text is invisible in 1.21.11)
     private static final int BG = 0xB00E1014;
@@ -48,13 +73,12 @@ public final class Hud {
                 VanillaHudElements.CHAT, ResurgenceClient.id("cps"), Hud::renderCps);
         HudElementRegistry.attachElementBefore(
                 VanillaHudElements.CHAT, ResurgenceClient.id("media"), Hud::renderMedia);
-        // The mouse is only free in a screen: the media buttons work while the chat is open.
-        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (screen instanceof ChatScreen) {
-                ScreenMouseEvents.allowMouseClick(screen).register((s, click) ->
-                        click.button() != 0 || !mediaClick(click.x(), click.y()));
-            }
-        });
+        HudElementRegistry.attachElementBefore(
+                VanillaHudElements.CHAT, ResurgenceClient.id("inventory"), InventoryHud::render);
+        HudElementRegistry.attachElementBefore(
+                VanillaHudElements.CHAT, ResurgenceClient.id("potions"), PotionHud::render);
+        HudElementRegistry.attachElementBefore(
+                VanillaHudElements.CHAT, ResurgenceClient.id("armor"), ArmorHud::render);
     }
 
     // ------------------------------------------------------------------ used by the Edit HUD screen
@@ -65,6 +89,10 @@ public final class Hud {
             case FPS -> c.fpsEnabled;
             case CPS -> c.cpsEnabled;
             case MEDIA -> c.mediaEnabled;
+            case INVENTORY -> c.invHudEnabled;
+            case POTIONS -> c.potionHudEnabled;
+            case ARMOR -> c.armorHudEnabled && c.armorHudMoveAll;
+            default -> c.armorHudEnabled && !c.armorHudMoveAll && ArmorHud.partShown(m.armorPart);
         };
     }
 
@@ -74,6 +102,10 @@ public final class Hud {
             case FPS -> c.fpsX;
             case CPS -> c.cpsX;
             case MEDIA -> c.mediaX;
+            case INVENTORY -> onScreenX(m, c.invHudX);
+            case POTIONS -> onScreenX(m, c.potionHudX);
+            case ARMOR -> onScreenX(m, c.armorHudX);
+            default -> onScreenX(m, c.armorPartX[m.armorPart]);
         };
     }
 
@@ -83,6 +115,10 @@ public final class Hud {
             case FPS -> c.fpsY;
             case CPS -> c.cpsY;
             case MEDIA -> c.mediaY;
+            case INVENTORY -> onScreenY(m, c.invHudY);
+            case POTIONS -> onScreenY(m, c.potionHudY);
+            case ARMOR -> onScreenY(m, c.armorHudY);
+            default -> onScreenY(m, c.armorPartY[m.armorPart]);
         };
     }
 
@@ -92,6 +128,10 @@ public final class Hud {
             case FPS -> { c.fpsX = x; c.fpsY = y; }
             case CPS -> { c.cpsX = x; c.cpsY = y; }
             case MEDIA -> { c.mediaX = x; c.mediaY = y; }
+            case INVENTORY -> { c.invHudX = x; c.invHudY = y; }
+            case POTIONS -> { c.potionHudX = x; c.potionHudY = y; }
+            case ARMOR -> { c.armorHudX = x; c.armorHudY = y; }
+            default -> { c.armorPartX[m.armorPart] = x; c.armorPartY[m.armorPart] = y; }
         }
     }
 
@@ -100,6 +140,9 @@ public final class Hud {
             case FPS -> "FPS";
             case CPS -> "CPS";
             case MEDIA -> "Media";
+            case INVENTORY -> "Inventory";
+            case POTIONS -> "Potions";
+            default -> "Armor";
         };
     }
 
@@ -108,15 +151,47 @@ public final class Hud {
         if (m == Module.MEDIA) {
             return new int[]{Config.get().mediaWidth, mediaHeight(Config.get())};
         }
+        if (m == Module.INVENTORY) {
+            return InventoryHud.size();
+        }
+        if (m == Module.POTIONS) {
+            return PotionHud.size(true);
+        }
+        if (m == Module.ARMOR || m.armorPart >= 0) {
+            return ArmorHud.size(m.armorPart, true);
+        }
         Font font = Minecraft.getInstance().font;
         Spec s = previewSpec(m);
         return new int[]{boxWidth(font, s.label(), s.value(), s.sample()), boxHeight(font)};
     }
 
+    /** Keeps a stored position inside the window (smaller window or bigger GUI scale than when it was saved). */
+    private static int onScreenX(Module m, int x) {
+        int max = Minecraft.getInstance().getWindow().getGuiScaledWidth() - size(m)[0];
+        return Math.max(0, Math.min(x, max));
+    }
+
+    private static int onScreenY(Module m, int y) {
+        int max = Minecraft.getInstance().getWindow().getGuiScaledHeight() - size(m)[1];
+        return Math.max(0, Math.min(y, max));
+    }
+
     /** Draws a module at any position, whether or not it is enabled, with placeholder values. */
     public static void drawPreview(GuiGraphics g, Module m, int x, int y) {
         if (m == Module.MEDIA) {
-            mediaBox(g, Minecraft.getInstance().font, x, y, "Song title", "Artist", true, 0.4f, 72, 180, Config.get());
+            mediaBox(g, Minecraft.getInstance().font, x, y, "Song title", "Artist", true, 0.4f, Config.get());
+            return;
+        }
+        if (m == Module.INVENTORY) {
+            InventoryHud.draw(g, x, y, 0f, true);
+            return;
+        }
+        if (m == Module.POTIONS) {
+            PotionHud.draw(g, x, y, true);
+            return;
+        }
+        if (m == Module.ARMOR || m.armorPart >= 0) {
+            ArmorHud.draw(g, m.armorPart, x, y, true);
             return;
         }
         Spec s = previewSpec(m);
@@ -254,53 +329,8 @@ public final class Hud {
         return s.substring(0, lo).stripTrailing() + "...";
     }
 
-    // vertical places inside the media card
-    private static final int BAR_Y = 32;
-    private static final int BUTTON = 13;
-    private static final int BUTTON_GAP = 4;
-
     private static int mediaHeight(Config cfg) {
-        return cfg.mediaProgress ? 52 : 46;
-    }
-
-    private static int buttonY(Config cfg) {
-        return cfg.mediaProgress ? 37 : 31;
-    }
-
-    /** Left edge of button i (0 previous, 1 play / pause, 2 next), relative to the card. */
-    private static int buttonX(Config cfg, int i) {
-        return (cfg.mediaWidth - 3 * BUTTON - 2 * BUTTON_GAP) / 2 + i * (BUTTON + BUTTON_GAP);
-    }
-
-    /** A left click while the chat is open. True when it was used by the media card. */
-    private static boolean mediaClick(double mx, double my) {
-        Config cfg = Config.get();
-        MediaPlayer.Track t = MediaPlayer.current();
-        if (!cfg.mediaEnabled || t == null) {
-            return false;
-        }
-        double x = mx - cfg.mediaX;
-        double y = my - cfg.mediaY;
-        int bw = cfg.mediaWidth - 12;
-        if (cfg.mediaProgress && x >= 6 && x <= 6 + bw && y >= BAR_Y - 3 && y < BAR_Y + 4) {
-            MediaPlayer.seek((x - 6) / bw);
-            return true;
-        }
-        int by = buttonY(cfg);
-        for (int i = 0; i < 3; i++) {
-            int bx = buttonX(cfg, i);
-            if (x >= bx && x < bx + BUTTON && y >= by && y < by + BUTTON) {
-                if (i == 0) {
-                    MediaPlayer.previous();
-                } else if (i == 1) {
-                    MediaPlayer.playPause();
-                } else {
-                    MediaPlayer.next();
-                }
-                return true;
-            }
-        }
-        return false;
+        return MediaControls.height(cfg);
     }
 
     private static void renderMedia(GuiGraphics g, DeltaTracker delta) {
@@ -317,13 +347,12 @@ public final class Hud {
         if (t == null) {
             return; // nothing is playing
         }
-        mediaBox(g, mc.font, cfg.mediaX, cfg.mediaY, t.title(), t.artist(), t.playing(), MediaPlayer.progress(t),
-                MediaPlayer.position(t), t.len(), cfg);
+        mediaBox(g, mc.font, cfg.mediaX, cfg.mediaY, t.title(), t.artist(), t.playing(), MediaPlayer.progress(t), cfg);
     }
 
-    /** Small card like the media widget of Lunar Client: title, artist, progress bar, times and buttons. */
+    /** Small card like the media widget of Lunar Client: icon tile, title, artist, thin progress bar. */
     private static void mediaBox(GuiGraphics g, Font font, int x, int y, String title, String artist,
-                                 boolean playing, float progress, double position, double length, Config cfg) {
+                                 boolean playing, float progress, Config cfg) {
         int w = cfg.mediaWidth;
         int h = mediaHeight(cfg);
         if (cfg.mediaBackground) {
@@ -339,24 +368,30 @@ public final class Hud {
         g.drawString(font, FIT_TITLE.get(font, ti, maxW), tx, y + 7, WHITE, true);
         g.drawString(font, FIT_ARTIST.get(font, ar, maxW), tx, y + 18, LABEL, true);
 
+        // Media controls: previous, play/pause, next.
+        Draw.Icon[] icons = {Draw.PREVIOUS, playing ? Draw.PAUSE : Draw.PLAY, Draw.NEXT};
+
+        for (int i = 0; i < 3; i++) {
+            int bx = MediaControls.buttonX(x, w, i);
+            int by = MediaControls.buttonY(y, cfg);
+            boolean hovered = MediaControls.overButton(x, y, i, cfg);
+
+            Draw.roundRect(g, bx, by, MediaControls.BUTTON, MediaControls.BUTTON,
+                    3, hovered ? 0x38FFFFFF : 0x18FFFFFF);
+            Draw.icon(g, bx + 1.5f, by + 1.5f, WHITE, icons[i]);
+        }
+
         if (cfg.mediaProgress) {
-            int bx = x + 6;
-            int bw = w - 12;
-            int by = y + BAR_Y;
+            int bx = MediaControls.barX(x);
+            int bw = MediaControls.barWidth(cfg);
+            int by = MediaControls.barY(y);
+
             g.fill(bx, by, bx + bw, by + 2, 0x40FFFFFF);
+
             int fw = progress <= 0f ? 0 : Math.round(bw * Math.min(1f, progress));
             if (fw > 0) {
                 g.fill(bx, by, bx + fw, by + 2, ACCENT);
             }
-            String total = length > 0.5 ? MediaPlayer.time(length) : "--:--";
-            int textY = y + buttonY(cfg) + 3;
-            g.drawString(font, MediaPlayer.time(position), bx, textY, LABEL, true);
-            g.drawString(font, total, x + w - 6 - font.width(total), textY, LABEL, true);
-        }
-
-        Draw.Icon[] icons = {Draw.PREVIOUS, playing ? Draw.PAUSE : Draw.PLAY, Draw.NEXT};
-        for (int i = 0; i < 3; i++) {
-            Draw.icon(g, x + buttonX(cfg, i) + 1, y + buttonY(cfg) + 1, WHITE, icons[i]);
         }
     }
 

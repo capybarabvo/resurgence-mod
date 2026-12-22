@@ -8,9 +8,8 @@ package com.resurgence.client.ui;
 
 import com.resurgence.client.Config;
 import com.resurgence.client.Keybinds;
+import com.resurgence.client.hud.ArmorHud;
 import com.resurgence.client.hud.CrosshairShape;
-import com.resurgence.client.zoom.TransitionType;
-import com.resurgence.client.zoom.ZoomOptions;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,22 +18,20 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.DoubleConsumer;
-import java.util.function.DoubleSupplier;
-import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 public class MenuScreen extends Screen {
     /** MODS is the grid with all the mods; FPS and CPS are the settings pages opened from the gear. */
-    private enum Page { MODS, FPS, CPS, CROSSHAIR, MEDIA, ZOOM, FULLBRIGHT, THEMES }
+    private enum Page { MODS, FPS, CPS, CROSSHAIR, MEDIA, INVENTORY, POTIONS, ARMOR, ZOOM, FULLBRIGHT, THEMES }
 
     private enum Kind { TOGGLE, STEPPER, CYCLE }
 
@@ -84,9 +81,15 @@ public class MenuScreen extends Screen {
                     () -> Config.get().crosshairEnabled, v -> Config.get().crosshairEnabled = v),
             new ModDef("Media Player", Page.MEDIA, Draw.NOTE,
                     () -> Config.get().mediaEnabled, v -> Config.get().mediaEnabled = v),
+            new ModDef("Inventory HUD", Page.INVENTORY, Draw.GRID,
+                    () -> Config.get().invHudEnabled, v -> Config.get().invHudEnabled = v),
+            new ModDef("Potion HUD", Page.POTIONS, Draw.FLASK,
+                    () -> Config.get().potionHudEnabled, v -> Config.get().potionHudEnabled = v),
+            new ModDef("Armor HUD", Page.ARMOR, Draw.SHIELD,
+                    () -> Config.get().armorHudEnabled, v -> Config.get().armorHudEnabled = v),
             new ModDef("Zoom", Page.ZOOM, Draw.SEARCH,
                     () -> Config.get().zoomEnabled, v -> Config.get().zoomEnabled = v),
-            new ModDef("Fullbright", Page.FULLBRIGHT, Draw.SUN,
+            new ModDef("Fullbright", Page.FULLBRIGHT, Draw.HALF_CIRCLE,
                     () -> Config.get().fullbrightEnabled, v -> Config.get().fullbrightEnabled = v));
 
     // Layout
@@ -201,78 +204,126 @@ public class MenuScreen extends Screen {
             l.add(Entry.toggle("General", "Progress bar", "Thin bar with the position in the song",
                     () -> c.mediaProgress, v -> c.mediaProgress = v));
             l.add(Entry.stepper("General", "Width", () -> c.mediaWidth, v -> c.mediaWidth = v, 120, 260, 10));
+        } else if (p == Page.INVENTORY) {
+            l.add(Entry.toggle("General", "Enabled", "Show your main inventory on screen",
+                    () -> c.invHudEnabled, v -> c.invHudEnabled = v));
+            l.add(Entry.toggle("General", "Mini mode", "Small items without slot tiles",
+                    () -> c.invHudMini, v -> c.invHudMini = v));
+            l.add(Entry.toggle("General", "Vertical", "3 columns instead of 3 rows",
+                    () -> c.invHudVertical, v -> c.invHudVertical = v));
+            l.add(Entry.toggle("General", "Animated", "Bounce items you just picked up",
+                    () -> c.invHudAnimated, v -> c.invHudAnimated = v));
+            l.add(Entry.toggle("General", "Hide when empty", "Show nothing while the inventory is empty",
+                    () -> c.invHudHideWhenEmpty, v -> c.invHudHideWhenEmpty = v));
+            l.add(Entry.toggle("General", "Show with F3", "Keep it while the debug screen is open",
+                    () -> c.invHudShowWithDebug, v -> c.invHudShowWithDebug = v));
+            appearance(l, () -> c.invHudScale, v -> c.invHudScale = v,
+                    () -> c.invHudBackground, v -> c.invHudBackground = v,
+                    () -> c.invHudOpacity, v -> c.invHudOpacity = v);
+        } else if (p == Page.POTIONS) {
+            l.add(Entry.toggle("General", "Enabled", "Show your active effects",
+                    () -> c.potionHudEnabled, v -> c.potionHudEnabled = v));
+            l.add(Entry.toggle("General", "Mini mode", "Icons with duration bars",
+                    () -> c.potionHudMini, v -> c.potionHudMini = v));
+            l.add(Entry.toggle("General", "Horizontal", "Effects side by side",
+                    () -> c.potionHudHorizontal, v -> c.potionHudHorizontal = v));
+            l.add(Entry.stepper("General", "Gap", () -> c.potionHudGap, v -> c.potionHudGap = v, -5, 5, 1));
+            l.add(Entry.stepper("General", "Full bar (seconds)",
+                    () -> c.potionHudBarSeconds, v -> c.potionHudBarSeconds = v, 10, 600, 10));
+            l.add(Entry.toggle("General", "Show hidden", "Also show effects that hide their icon",
+                    () -> c.potionHudShowHidden, v -> c.potionHudShowHidden = v));
+            l.add(Entry.toggle("General", "All levels", "Numbers above level 9 instead of an infinity sign",
+                    () -> c.potionHudAllLevels, v -> c.potionHudAllLevels = v));
+            l.add(Entry.toggle("General", "Show with F3", "Keep it while the debug screen is open",
+                    () -> c.potionHudShowWithDebug, v -> c.potionHudShowWithDebug = v));
+            appearance(l, () -> c.potionHudScale, v -> c.potionHudScale = v,
+                    () -> c.potionHudBackground, v -> c.potionHudBackground = v,
+                    () -> c.potionHudOpacity, v -> c.potionHudOpacity = v);
+            BuiltInRegistries.MOB_EFFECT.listElements()
+                    .sorted(Comparator.comparing(h -> h.value().getDisplayName().getString()))
+                    .forEach(h -> {
+                        String id = h.getRegisteredName();
+                        l.add(Entry.toggle("Hidden effects", h.value().getDisplayName().getString(), "Never show this effect",
+                                () -> c.potionHudHiddenEffects.contains(id), v -> {
+                                    c.potionHudHiddenEffects.remove(id);
+                                    if (v) {
+                                        c.potionHudHiddenEffects.add(id);
+                                    }
+                                }));
+                    });
         } else if (p == Page.ZOOM) {
-            zoomEntries(l, c);
+            l.add(Entry.toggle("General", "Enabled", "Enable the Zoom module",
+                    () -> c.zoomEnabled, v -> c.zoomEnabled = v));
+            l.add(Entry.stepper("General", "Initial zoom", () -> c.zoomInitial,
+                    v -> c.zoomInitial = v, 1, 20, 1));
+            l.add(Entry.cycle("General", "Key behaviour", "Hold or toggle zoom",
+                    new String[]{"Hold", "Toggle"},
+                    () -> c.zoomKeyBehaviour.ordinal(),
+                    v -> c.zoomKeyBehaviour = com.resurgence.client.zoom.ZoomOptions.KeyBehaviour.values()[v]));
+            l.add(Entry.toggle("General", "Scroll zoom", "Change zoom with the scroll wheel",
+                    () -> c.zoomScroll, v -> c.zoomScroll = v));
+            l.add(Entry.toggle("General", "Affect hand FOV", "Apply zoom to the held item",
+                    () -> c.zoomAffectHandFov, v -> c.zoomAffectHandFov = v));
+            l.add(Entry.toggle("General", "Retain steps", "Remember the previous zoom level",
+                    () -> c.zoomRetainSteps, v -> c.zoomRetainSteps = v));
+            l.add(Entry.stepper("Scroll", "Scroll steps", () -> c.zoomScrollSteps,
+                    v -> c.zoomScrollSteps = v, 1, 30, 1));
+            l.add(Entry.stepper("Scroll", "Zoom per step", () -> c.zoomPerStep,
+                    v -> c.zoomPerStep = v, 10, 500, 10));
+            l.add(Entry.stepper("Scroll", "Smoothness", () -> c.zoomScrollSmoothness,
+                    v -> c.zoomScrollSmoothness = v, 0, 100, 5));
         } else if (p == Page.FULLBRIGHT) {
-            l.add(Entry.toggle("General", "Enabled", "Brighten the world (default key: G)",
+            l.add(Entry.toggle("General", "Enabled", "Enable Fullbright",
                     () -> c.fullbrightEnabled, v -> c.fullbrightEnabled = v));
-            l.add(Entry.stepper("General", "Gamma (%)", () -> c.fullbrightGamma, v -> c.fullbrightGamma = v, 100, 1500, 100));
-            l.add(Entry.toggle("Darkness and fog", "Hide darkness effect", "Remove the Darkness dimming on your screen",
+            l.add(Entry.stepper("General", "Gamma", () -> c.fullbrightGamma,
+                    v -> c.fullbrightGamma = v, 100, 1500, 100));
+            l.add(Entry.toggle("General", "Hide darkness", "Remove the Darkness effect locally",
                     () -> c.fullbrightHideDarkness, v -> c.fullbrightHideDarkness = v));
-            l.add(Entry.stepper("Darkness and fog", "Fog brightness (%)", () -> c.fullbrightFog, v -> c.fullbrightFog = v, 0, 100, 10));
+            l.add(Entry.stepper("General", "Fog brightness", () -> c.fullbrightFog,
+                    v -> c.fullbrightFog = v, 0, 100, 10));
+        } else if (p == Page.ARMOR) {
+            l.add(Entry.toggle("General", "Enabled", "Show your equipment",
+                    () -> c.armorHudEnabled, v -> c.armorHudEnabled = v));
+            l.add(Entry.toggle("General", "Move all", "Off = place every part on its own in Edit HUD",
+                    () -> c.armorHudMoveAll, v -> c.armorHudMoveAll = v));
+            l.add(Entry.cycle("Damage", "Durability", "How durability is written", ArmorHud.DURABILITY_TYPES,
+                    () -> c.armorHudDurability, v -> c.armorHudDurability = v));
+            l.add(Entry.toggle("Damage", "Bars", "Durability bar on the item icon",
+                    () -> c.armorHudBars, v -> c.armorHudBars = v));
+            l.add(Entry.stepper("Damage", "Hide above (%)",
+                    () -> c.armorHudHideAbove, v -> c.armorHudHideAbove = v, 0, 100, 5));
+            l.add(Entry.toggle("Parts", "Helmet", "", () -> c.armorHudHelmet, v -> c.armorHudHelmet = v));
+            l.add(Entry.toggle("Parts", "Chestplate", "", () -> c.armorHudChestplate, v -> c.armorHudChestplate = v));
+            l.add(Entry.toggle("Parts", "Leggings", "", () -> c.armorHudLeggings, v -> c.armorHudLeggings = v));
+            l.add(Entry.toggle("Parts", "Boots", "", () -> c.armorHudBoots, v -> c.armorHudBoots = v));
+            l.add(Entry.toggle("Parts", "Main hand", "", () -> c.armorHudMainHand, v -> c.armorHudMainHand = v));
+            l.add(Entry.toggle("Parts", "Off hand", "", () -> c.armorHudOffHand, v -> c.armorHudOffHand = v));
+            l.add(Entry.toggle("Parts", "Arrows", "Arrows left in your inventory",
+                    () -> c.armorHudArrows, v -> c.armorHudArrows = v));
+            l.add(Entry.toggle("Parts", "Free slots", "Empty inventory slots",
+                    () -> c.armorHudFreeSlots, v -> c.armorHudFreeSlots = v));
+            l.add(Entry.toggle("Options", "Item count", "Total of the held item in your inventory",
+                    () -> c.armorHudItemCount, v -> c.armorHudItemCount = v));
+            l.add(Entry.toggle("Options", "Arrows without weapon", "Count arrows even without a bow in hand",
+                    () -> c.armorHudArrowsWithoutWeapon, v -> c.armorHudArrowsWithoutWeapon = v));
+            l.add(Entry.toggle("Options", "Show empty", "Icons for empty equipment slots",
+                    () -> c.armorHudShowEmpty, v -> c.armorHudShowEmpty = v));
+            l.add(Entry.toggle("Options", "Show with F3", "Keep it while the debug screen is open",
+                    () -> c.armorHudShowWithDebug, v -> c.armorHudShowWithDebug = v));
+            appearance(l, () -> c.armorHudScale, v -> c.armorHudScale = v,
+                    () -> c.armorHudBackground, v -> c.armorHudBackground = v,
+                    () -> c.armorHudOpacity, v -> c.armorHudOpacity = v);
         }
         return l;
     }
 
-    private static void zoomEntries(List<Entry> l, Config c) {
-        l.add(Entry.toggle("General", "Enabled", "Zoom with the V key",
-                () -> c.zoomEnabled, v -> c.zoomEnabled = v));
-        l.add(Entry.cycle("General", "Key behaviour", "Hold the key or press to switch",
-                labels(ZoomOptions.KeyBehaviour.values(), k -> k.label),
-                () -> c.zoomKeyBehaviour.ordinal(), v -> c.zoomKeyBehaviour = ZoomOptions.KeyBehaviour.values()[v]));
-        l.add(Entry.stepper("General", "Zoom amount", () -> c.zoomInitial, v -> c.zoomInitial = v, 1, 10, 1));
-        l.add(Entry.toggle("General", "Affect hand", "Zoom the hand too",
-                () -> c.zoomAffectHandFov, v -> c.zoomAffectHandFov = v));
-
-        String[] transitions = labels(TransitionType.values(), t -> t.label);
-        l.add(Entry.cycle("Transitions", "Zoom in curve", "Animation when zooming in", transitions,
-                () -> c.zoomInTransition.ordinal(), v -> c.zoomInTransition = TransitionType.values()[v]));
-        l.add(Entry.cycle("Transitions", "Zoom out curve", "Animation when zooming out", transitions,
-                () -> c.zoomOutTransition.ordinal(), v -> c.zoomOutTransition = TransitionType.values()[v]));
-        l.add(tenths("Transitions", "Zoom in time (tenths of s)", () -> c.zoomInTime, v -> c.zoomInTime = v, 1, 50));
-        l.add(tenths("Transitions", "Zoom out time (tenths of s)", () -> c.zoomOutTime, v -> c.zoomOutTime = v, 1, 50));
-
-        l.add(Entry.toggle("Scrolling", "Scroll zoom", "Mouse wheel changes the zoom",
-                () -> c.zoomScroll, v -> c.zoomScroll = v));
-        l.add(Entry.stepper("Scrolling", "Scroll steps", () -> c.zoomScrollSteps, v -> c.zoomScrollSteps = v, 0, 30, 1));
-        l.add(Entry.stepper("Scrolling", "Zoom per step (%)", () -> c.zoomPerStep, v -> c.zoomPerStep = v, 100, 300, 10));
-        l.add(Entry.stepper("Scrolling", "Scroll smoothness (%)", () -> c.zoomScrollSmoothness, v -> c.zoomScrollSmoothness = v, 0, 100, 10));
-        l.add(Entry.toggle("Scrolling", "Remember scroll", "Keep the steps for the next zoom",
-                () -> c.zoomRetainSteps, v -> c.zoomRetainSteps = v));
-        l.add(Entry.toggle("Scrolling", "Scroll with keys", "Use the zoom in / out keys instead of the wheel",
-                () -> c.zoomKeybindScrolling, v -> c.zoomKeybindScrolling = v));
-
-        l.add(Entry.stepper("Sensitivity", "Relative sensitivity (%)", () -> c.zoomRelativeSensitivity,
-                v -> c.zoomRelativeSensitivity = v, 0, 150, 10));
-        l.add(Entry.toggle("Sensitivity", "Relative view bobbing", "Less sway while zoomed",
-                () -> c.zoomRelativeBobbing, v -> c.zoomRelativeBobbing = v));
-        l.add(Entry.stepper("Sensitivity", "Cinematic camera (%)", () -> c.zoomCinematic, v -> c.zoomCinematic = v, 0, 500, 10));
-
-        l.add(Entry.stepper("Secondary zoom", "Amount", () -> c.zoomSecondaryAmount, v -> c.zoomSecondaryAmount = v, 2, 10, 1));
-        l.add(tenths("Secondary zoom", "In time (tenths of s)", () -> c.zoomSecondaryInTime, v -> c.zoomSecondaryInTime = v, 60, 300));
-        l.add(tenths("Secondary zoom", "Out time (tenths of s)", () -> c.zoomSecondaryOutTime, v -> c.zoomSecondaryOutTime = v, 1, 50));
-        l.add(Entry.toggle("Secondary zoom", "Hide HUD", "Hide the HUD during the secondary zoom (F6)",
-                () -> c.zoomSecondaryHideHud, v -> c.zoomSecondaryHideHud = v));
-
-        l.add(Entry.cycle("Spyglass", "Behaviour", "How zoom works with the spyglass",
-                labels(ZoomOptions.SpyglassBehaviour.values(), k -> k.label),
-                () -> c.zoomSpyglassBehaviour.ordinal(), v -> c.zoomSpyglassBehaviour = ZoomOptions.SpyglassBehaviour.values()[v]));
-        l.add(Entry.cycle("Spyglass", "Overlay", "When the black frame is shown",
-                labels(ZoomOptions.OverlayVisibility.values(), k -> k.label),
-                () -> c.zoomOverlayVisibility.ordinal(), v -> c.zoomOverlayVisibility = ZoomOptions.OverlayVisibility.values()[v]));
-        l.add(Entry.cycle("Spyglass", "Sound", "When spyglass sounds play",
-                labels(ZoomOptions.SoundBehaviour.values(), k -> k.label),
-                () -> c.zoomSoundBehaviour.ordinal(), v -> c.zoomSoundBehaviour = ZoomOptions.SoundBehaviour.values()[v]));
-    }
-
-    /** A stepper for a time in seconds, shown in tenths because steppers hold whole numbers. */
-    private static Entry tenths(String section, String label, DoubleSupplier get, DoubleConsumer set, int min, int max) {
-        return Entry.stepper(section, label, () -> (int) Math.round(get.getAsDouble() * 10),
-                v -> set.accept(v / 10.0), min, max, 1);
-    }
-
-    private static <T> String[] labels(T[] values, Function<T, String> label) {
-        return Arrays.stream(values).map(label).toArray(String[]::new);
+    /** Scale and background options shared by the three inventory HUDs. */
+    private static void appearance(List<Entry> l, IntSupplier getScale, IntConsumer setScale,
+                                   BooleanSupplier getBg, Consumer<Boolean> setBg,
+                                   IntSupplier getOpacity, IntConsumer setOpacity) {
+        l.add(Entry.stepper("Appearance", "Scale (%)", getScale, setScale, 50, 200, 10));
+        l.add(Entry.toggle("Appearance", "Background", "Panel behind the HUD", getBg, setBg));
+        l.add(Entry.stepper("Appearance", "Background opacity (%)", getOpacity, setOpacity, 0, 100, 10));
     }
 
     private void layout() {
@@ -525,10 +576,48 @@ public class MenuScreen extends Screen {
             Config.resetCrosshair();
         } else if (page == Page.MEDIA) {
             Config.resetMedia();
+        } else if (page == Page.INVENTORY) {
+            Config.resetInventoryHud();
+        } else if (page == Page.POTIONS) {
+            Config.resetPotionHud();
+        } else if (page == Page.ARMOR) {
+            Config.resetArmorHud();
         } else if (page == Page.ZOOM) {
-            Config.resetZoom();
+            Config d = new Config();
+            Config c = Config.get();
+            c.zoomEnabled = d.zoomEnabled;
+            c.zoomInitial = d.zoomInitial;
+            c.zoomInTime = d.zoomInTime;
+            c.zoomOutTime = d.zoomOutTime;
+            c.zoomInTransition = d.zoomInTransition;
+            c.zoomOutTransition = d.zoomOutTransition;
+            c.zoomAffectHandFov = d.zoomAffectHandFov;
+            c.zoomRetainSteps = d.zoomRetainSteps;
+            c.zoomScroll = d.zoomScroll;
+            c.zoomScrollSteps = d.zoomScrollSteps;
+            c.zoomPerStep = d.zoomPerStep;
+            c.zoomScrollSmoothness = d.zoomScrollSmoothness;
+            c.zoomKeyBehaviour = d.zoomKeyBehaviour;
+            c.zoomKeybindScrolling = d.zoomKeybindScrolling;
+            c.zoomRelativeSensitivity = d.zoomRelativeSensitivity;
+            c.zoomRelativeBobbing = d.zoomRelativeBobbing;
+            c.zoomCinematic = d.zoomCinematic;
+            c.zoomSpyglassBehaviour = d.zoomSpyglassBehaviour;
+            c.zoomOverlayVisibility = d.zoomOverlayVisibility;
+            c.zoomSoundBehaviour = d.zoomSoundBehaviour;
+            c.zoomSecondaryAmount = d.zoomSecondaryAmount;
+            c.zoomSecondaryInTime = d.zoomSecondaryInTime;
+            c.zoomSecondaryOutTime = d.zoomSecondaryOutTime;
+            c.zoomSecondaryHideHud = d.zoomSecondaryHideHud;
+            Config.save();
         } else if (page == Page.FULLBRIGHT) {
-            Config.resetFullbright();
+            Config d = new Config();
+            Config c = Config.get();
+            c.fullbrightEnabled = d.fullbrightEnabled;
+            c.fullbrightGamma = d.fullbrightGamma;
+            c.fullbrightHideDarkness = d.fullbrightHideDarkness;
+            c.fullbrightFog = d.fullbrightFog;
+            Config.save();
         } else if (page == Page.THEMES) {
             Config.get().theme = "default";
             Config.save();
@@ -765,9 +854,12 @@ public class MenuScreen extends Screen {
         switch (page) {
             case FPS -> { title = "FPS Display"; desc = "Show your frame rate on screen."; }
             case CROSSHAIR -> { title = "Crosshair"; desc = "Shape, color and hit effects of your crosshair."; }
-            case MEDIA -> { title = "Media Player"; desc = "Song info. Open the chat to use its buttons."; }
-            case ZOOM -> { title = "Zoom"; desc = "Smooth zoom with scroll and a secondary zoom."; }
-            case FULLBRIGHT -> { title = "Fullbright"; desc = "See in the dark."; }
+            case MEDIA -> { title = "Media Player"; desc = "Show the song you are listening to."; }
+            case INVENTORY -> { title = "Inventory HUD"; desc = "See your inventory while you play."; }
+            case POTIONS -> { title = "Potion HUD"; desc = "Active effects and time left."; }
+            case ARMOR -> { title = "Armor HUD"; desc = "Equipment, durability, arrows and free slots."; }
+            case ZOOM -> { title = "Zoom"; desc = "Customize your zoom behaviour and controls."; }
+            case FULLBRIGHT -> { title = "Fullbright"; desc = "Adjust gamma, darkness and fog brightness."; }
             default -> { title = "CPS"; desc = "Show how many times per second you click."; }
         }
         int hy = bodyY - scroll;
