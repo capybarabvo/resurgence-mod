@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.resources.metadata.gui.GuiMetadataSection;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.resources.Identifier;
 import org.slf4j.LoggerFactory;
@@ -117,15 +118,36 @@ public class DarkModeTest implements FabricClientGameTest {
                 problems.add("not swapped " + e.getKey());
             }
         }
-        // Every dark sprite of the vanilla GUI (and of JEI, when present) is stitched and answered.
-        int vanilla = check(mc.getAtlasManager().getAtlasOrThrow(AtlasIds.GUI), "minecraft", problems);
-        if (vanilla == 0) {
-            problems.add("no sprite was swapped");
+        // Every dark sprite is stitched into the GUI atlas and answered in place of the normal one.
+        TextureAtlas gui = mc.getAtlasManager().getAtlasOrThrow(AtlasIds.GUI);
+        boolean jei = FabricLoader.getInstance().isModLoaded("jei");
+        int jeiSprites = 0;
+        for (Map.Entry<Identifier, Identifier> e : DarkMode.sprites().entrySet()) {
+            if (!gui.getSprite(e.getKey()).contents().name().equals(e.getValue())) {
+                problems.add("sprite not swapped " + e.getKey());
+            }
+            if (jei && e.getKey().getNamespace().equals("jei")) {
+                // The installed JEI must really have a sprite of this name, or the dark one is never asked for.
+                Config.get().darkModeEnabled = false;
+                if (gui.getSprite(e.getKey()).contents().name().equals(e.getKey())) {
+                    jeiSprites++;
+                    // Same stretching rules as JEI's own, or panels and buttons would be distorted.
+                    Object expected = gui.getSprite(e.getKey()).contents().getAdditionalMetadata(GuiMetadataSection.TYPE);
+                    Config.get().darkModeEnabled = true;
+                    Object actual = gui.getSprite(e.getKey()).contents().getAdditionalMetadata(GuiMetadataSection.TYPE);
+                    if (!expected.equals(actual)) {
+                        problems.add("scaling differs for " + e.getKey() + ": " + expected + " / " + actual);
+                    }
+                } else {
+                    LoggerFactory.getLogger("dark-mode-test").info("DARK MODE: this JEI has no sprite {}", e.getKey());
+                }
+                Config.get().darkModeEnabled = true;
+            }
         }
-        if (FabricLoader.getInstance().isModLoaded("jei")) {
-            TextureAtlas jei = jeiAtlas();
-            if (check(jei, "jei", problems) == 0) {
-                problems.add("no JEI sprite was swapped");
+        if (jei) {
+            LoggerFactory.getLogger("dark-mode-test").info("DARK MODE: {} JEI sprites in use", jeiSprites);
+            if (jeiSprites == 0) {
+                problems.add("JEI uses none of the dark sprites");
             }
         }
         if (DarkMode.textColor(0xFF404040) != 0xFFAAAAAA || DarkMode.textColor(0x80FFFFFF) != 0x80FFFFFF) {
@@ -145,46 +167,5 @@ public class DarkModeTest implements FabricClientGameTest {
         if (!problems.isEmpty()) {
             throw new AssertionError(String.join("\n", problems));
         }
-    }
-
-    /** JEI stitches an atlas of its own; ask JEI for it (by reflection: the test does not compile against JEI). */
-    private static TextureAtlas jeiAtlas() {
-        try {
-            Object textures = Class.forName("mezz.jei.common.Internal").getMethod("getTextures").invoke(null);
-            // The atlas is held by a field of Textures, directly or through JEI's atlas manager.
-            for (java.lang.reflect.Field field : textures.getClass().getDeclaredFields()) {
-                field.setAccessible(true);
-                Object value = field.get(textures);
-                if (value instanceof TextureAtlas atlas) {
-                    return atlas;
-                }
-                if (value != null && value.getClass().getName().startsWith("mezz.jei")) {
-                    for (java.lang.reflect.Method method : value.getClass().getMethods()) {
-                        if (method.getReturnType() == TextureAtlas.class && method.getParameterCount() == 0) {
-                            return (TextureAtlas) method.invoke(value);
-                        }
-                    }
-                }
-            }
-            throw new AssertionError("JEI's atlas was not found in " + java.util.Arrays.toString(
-                    textures.getClass().getDeclaredFields()));
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
-    }
-
-    private static int check(TextureAtlas atlas, String namespace, List<String> problems) {
-        int swapped = 0;
-        for (Map.Entry<Identifier, Identifier> e : DarkMode.sprites().entrySet()) {
-            if (!e.getKey().getNamespace().equals(namespace)) {
-                continue;
-            }
-            if (atlas.getSprite(e.getKey()).contents().name().equals(e.getValue())) {
-                swapped++;
-            } else {
-                problems.add("sprite not swapped " + e.getKey());
-            }
-        }
-        return swapped;
     }
 }

@@ -55,7 +55,6 @@ public final class DarkMode {
                     case "T" -> textures.put(normal, own("textures/darkmode/" + p[1] + "/"
                             + p[2].substring("textures/".length())));
                     case "S" -> sprites.put(normal, own("darkmode_sprites/" + p[1] + "/" + p[2]));
-                    case "J" -> sprites.put(normal, own("darkmode/" + p[1] + "/" + p[2]));
                     default -> { }
                 }
             }

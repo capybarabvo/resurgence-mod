@@ -137,7 +137,8 @@ Used with the author's permission. License: Creative Commons Attribution-NonComm
 (https://creativecommons.org/licenses/by-nc-sa/4.0/), full text in
 assets/resurgence-client/darkmode/LICENSE-Default-Dark-Mode.txt
 
-Changes: the images are unmodified but were moved to other paths (tools/import_darkmode.py). The pack's
+Changes: the images are unmodified but were moved to other paths (tools/import_darkmode.py). Scaling
+data from JEI (MIT) was added for the JEI images. The pack's
 text shader and OptiFine loading screen colours are reimplemented in Java. Its Adorn colour palettes are
 not included.
 

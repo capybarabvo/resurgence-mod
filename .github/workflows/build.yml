@@ -47,13 +47,6 @@ jobs:
           distribution: 'microsoft'
       - name: run client game test
         run: chmod +x ./gradlew && xvfb-run -a ./gradlew runClientGameTest ${{ matrix.flags }} --no-configuration-cache
-      - name: inspect jei
-        if: always() && matrix.name != 'vanilla'
-        run: |
-          j=$(find ~/.gradle/caches/modules-2 -name 'jei-1.21.11-fabric-*.jar' ! -name '*sources*' | head -1); echo "JARPATH $j"
-          unzip -l "$j" | grep -E 'atlases|textures/.*(slot|gui_background|button_enabled|flame)|gui/textures/.*class' | awk '{print "JARFILE " $4}'
-          javap -p -cp "$j" mezz.jei.common.gui.textures.Textures | grep -E 'Atlas|atlas' | sed 's/^/JARAPI /'
-          unzip -p "$j" 'assets/jei/atlases/*' | sed 's/^/JARATLAS /'
       - name: screenshots and log
         if: always()
         uses: actions/upload-artifact@v7
