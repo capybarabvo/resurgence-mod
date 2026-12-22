@@ -123,7 +123,9 @@ public class DarkModeTest implements FabricClientGameTest {
             problems.add("no sprite was swapped");
         }
         if (FabricLoader.getInstance().isModLoaded("jei")) {
-            TextureAtlas jei = mc.getAtlasManager().getAtlasOrThrow(Identifier.fromNamespaceAndPath("jei", "gui"));
+            // JEI stitches its own atlas and registers it as an ordinary texture.
+            TextureAtlas jei = (TextureAtlas) mc.getTextureManager()
+                    .getTexture(Identifier.fromNamespaceAndPath("jei", "textures/atlas/gui.png"));
             if (check(jei, "jei", problems) == 0) {
                 problems.add("no JEI sprite was swapped");
             }
