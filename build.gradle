@@ -32,6 +32,12 @@ fabricApi {
 	}
 }
 
+// The tests drive the client code of the mod.
+sourceSets.gametest {
+	compileClasspath += sourceSets.client.output + sourceSets.client.compileClasspath
+	runtimeClasspath += sourceSets.client.output + sourceSets.client.runtimeClasspath
+}
+
 loom {
 	// A mixin that stops finding its target fails the test instead of being skipped silently.
 	runs.matching { it.name == 'clientGameTest' }.configureEach {
