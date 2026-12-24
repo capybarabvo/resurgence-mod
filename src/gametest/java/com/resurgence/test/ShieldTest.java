@@ -203,7 +203,8 @@ final class ShieldTest {
                 int[] video = image("video-" + i, mp4.toString(), c -> {});
                 red |= count(video, ShieldTest::red) > 2000;
                 green |= count(video, ShieldTest::green) > 2000;
-                context.runOnClient(mc -> sleep(300));
+                int pause = 300 + i * 150; // never the same: every two seconds would always show the same half
+                context.runOnClient(mc -> sleep(pause));
             }
             expect("video: " + status(), red && green && status().contains("2 s"));
 
