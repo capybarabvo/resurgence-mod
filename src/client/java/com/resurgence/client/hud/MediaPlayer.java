@@ -17,7 +17,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * What is playing on the PC (Spotify, browser, anything that shows up in the system media overlay).
  * Everything slow happens on one daemon thread; the render thread only reads one volatile reference.
- * The thread only exists while the Media Player module is enabled.
+ * The thread only exists while the Media Player module is enabled. Everything that belongs to one run of it
+ * is in its Session, so switching the module off and on again quickly never mixes two of them up.
  *
  *  - Windows: one hidden PowerShell process that talks to the system media session API and prints one line
  *    per second. Commands (play/pause, next, previous) go to it through a small temp file.
@@ -53,35 +54,48 @@ public final class MediaPlayer {
     private static final boolean LINUX = System.getProperty("os.name", "").toLowerCase().contains("linux");
 
     private static volatile Track track;
-    private static volatile boolean wanted;
-    private static volatile boolean gaveUp;
-    private static volatile Process proc;
-    private static volatile Path cmdFile;
-    private static Thread worker;
+    /** The running reader, or null while the module is off. */
+    private static volatile Session session;
+
+    private static final class Session {
+        volatile boolean running = true;
+        volatile Process proc;
+        volatile Path cmdFile;
+        Thread thread;
+
+        /** Ignored once the session was stopped, so an old reader can't bring a song back. */
+        void publish(Track t) {
+            synchronized (MediaPlayer.class) {
+                if (running) {
+                    track = t;
+                }
+            }
+        }
+    }
 
     // ------------------------------------------------------------------ used by the HUD
 
-    /** Cheap to call every frame: only does something when the state changes. */
-    public static void setActive(boolean on) {
-        if (on == wanted) {
+    /** Called every tick: only does something when the state changes. */
+    public static synchronized void setActive(boolean on) {
+        Session s = session;
+        if (on == (s != null)) {
             return;
         }
-        wanted = on;
         if (on) {
-            gaveUp = false;
-            worker = new Thread(MediaPlayer::run, "resurgence-media");
-            worker.setDaemon(true);
-            worker.start();
+            Session fresh = new Session();
+            session = fresh;
+            fresh.thread = new Thread(() -> run(fresh), "resurgence-media");
+            fresh.thread.setDaemon(true);
+            fresh.thread.start();
         } else {
+            session = null;
+            s.running = false;
             track = null;
-            Process p = proc;
+            Process p = s.proc;
             if (p != null) {
                 p.destroy();
             }
-            Thread w = worker;
-            if (w != null) {
-                w.interrupt();
-            }
+            s.thread.interrupt();
         }
     }
 
@@ -117,18 +131,23 @@ public final class MediaPlayer {
     public static void previous() { command("prev", "previous"); }
 
     private static void command(String win, String... linux) {
-        if (!wanted) {
+        Session s = session;
+        if (s == null) {
             return;
         }
         Thread t = new Thread(() -> {
             try {
                 if (WINDOWS) {
-                    Path f = cmdFile;
+                    Path f = s.cmdFile;
                     if (f != null) {
                         // Written aside and moved, so the script never reads half a command.
                         Path part = Files.createTempFile("resurgence-media", ".part");
-                        Files.writeString(part, win);
-                        Files.move(part, f, StandardCopyOption.REPLACE_EXISTING);
+                        try {
+                            Files.writeString(part, win);
+                            Files.move(part, f, StandardCopyOption.REPLACE_EXISTING);
+                        } finally {
+                            Files.deleteIfExists(part);
+                        }
                     }
                 } else if (LINUX) {
                     List<String> args = new ArrayList<>(List.of("playerctl"));
@@ -145,18 +164,17 @@ public final class MediaPlayer {
 
     // ------------------------------------------------------------------ worker
 
-    private static void run() {
+    private static void run(Session s) {
         int failures = 0;
-        while (wanted) {
+        while (s.running) {
             long started = System.currentTimeMillis();
             try {
                 if (WINDOWS) {
-                    runWindows();
+                    runWindows(s);
                 } else if (LINUX) {
-                    runLinux();
+                    runLinux(s);
                 } else {
-                    Thread.sleep(5000);
-                    continue;
+                    return; // no backend for this system
                 }
             } catch (InterruptedException e) {
                 return;
@@ -165,14 +183,13 @@ public final class MediaPlayer {
                     ResurgenceClient.LOGGER.warn("Media player backend failed: {}", e.toString());
                 }
             }
-            if (!wanted) {
+            if (!s.running) {
                 return;
             }
             failures = System.currentTimeMillis() - started > 30_000L ? 1 : failures + 1;
             if (failures >= 5) {
                 ResurgenceClient.LOGGER.warn("Media player backend keeps failing, giving up until it is toggled again");
-                gaveUp = true;
-                track = null;
+                s.publish(null);
                 return;
             }
             try {
@@ -195,7 +212,9 @@ public final class MediaPlayer {
             $cmdPath = '%CMD%'
             $sep = [string][char]31
             $tick = 0
-            while ($true) {
+            $game = $null
+            try { $game = [Diagnostics.Process]::GetProcessById(%PID%); [void]$game.HasExited } catch { exit }
+            while (-not $game.HasExited) {
               try {
                 if (Test-Path -LiteralPath $cmdPath) {
                   $c = ((Get-Content -LiteralPath $cmdPath -Raw) + '').Trim()
@@ -249,45 +268,47 @@ public final class MediaPlayer {
             }
             """;
 
-    private static void runWindows() throws Exception {
+    private static void runWindows(Session s) throws Exception {
         Path cmd = Files.createTempFile("resurgence-media", ".cmd");
         Files.deleteIfExists(cmd);
-        cmdFile = cmd;
-        String script = WIN_SCRIPT.replace("%CMD%", cmd.toString().replace("'", "''"));
+        s.cmdFile = cmd;
+        String script = WIN_SCRIPT.replace("%CMD%", cmd.toString().replace("'", "''"))
+                // The script ends with the game, even after a crash: a closed output pipe alone does not stop it.
+                .replace("%PID%", Long.toString(ProcessHandle.current().pid()));
         String enc = Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_16LE));
         ProcessBuilder pb = new ProcessBuilder("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
                 "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc);
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);
         Process p = pb.start();
-        proc = p;
+        s.proc = p;
         try {
             p.getOutputStream().close();
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
-                while (wanted && (line = r.readLine()) != null) {
-                    track = parseWindows(line);
+                while (s.running && (line = r.readLine()) != null) {
+                    s.publish(parseWindows(line));
                 }
             }
         } finally {
             p.destroy();
-            proc = null;
-            cmdFile = null;
+            s.proc = null;
+            s.cmdFile = null;
             Files.deleteIfExists(cmd);
         }
     }
 
-    private static void runLinux() throws Exception {
+    private static void runLinux(Session s) throws Exception {
         String fmt = "{{title}}" + SEP + "{{artist}}" + SEP + "{{status}}" + SEP + "{{position}}" + SEP + "{{mpris:length}}";
-        while (wanted) {
+        while (s.running) {
             Process p = new ProcessBuilder("playerctl", "metadata", "--format", fmt)
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start();
-            proc = p;
+            s.proc = p;
             String line;
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 line = r.readLine();
             }
             p.waitFor(2, TimeUnit.SECONDS);
-            track = line == null ? null : parsePlayerctl(line);
+            s.publish(line == null ? null : parsePlayerctl(line));
             Thread.sleep(1000);
         }
     }

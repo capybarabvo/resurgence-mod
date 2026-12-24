@@ -10,12 +10,12 @@ repositories {
 	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
 	// for more information about repositories.
 
+	exclusiveContent {
+		forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+		filter { includeGroup 'maven.modrinth' }
+	}
 	// Only for the in-game test with other mods (-PcompatTest).
 	if (project.hasProperty('compatTest')) {
-		exclusiveContent {
-			forRepository { maven { url = 'https://api.modrinth.com/maven' } }
-			filter { includeGroup 'maven.modrinth' }
-		}
 		maven { url = 'https://maven.blamejared.com/' }
 		maven { url = 'https://maven.terraformersmc.com/releases/' }
 		maven { url = 'https://maven.nucleoid.xyz/' }
@@ -66,12 +66,50 @@ dependencies {
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
+	// Only its interface, for the settings button in its list. Not packed, and not needed to run.
+	modCompileOnly "maven.modrinth:modmenu:17.0.1"
+
+	// Decodes the videos of the Shield Image module; packed inside the mod.
+	include implementation("org.jcodec:jcodec:0.2.5")
+
+	// The relay behind Host World > Everywhere (MIT); packed inside the mod.
+	include "maven.modrinth:e4mc:6.2.3-fabric"
+	// The mixins for its direct connections, which are off, do not survive the remapping of Loom, and Loom does not load the jar
+	// inside it. So development gets a copy without them, and the inner jar next to it.
+	def e4mcJar = configurations.detachedConfiguration(dependencies.create("maven.modrinth:e4mc:6.2.3-fabric")).singleFile
+	def e4mcDev = file('.gradle/e4mc-dev-6.2.3.jar')
+	if (!e4mcDev.exists()) {
+		def mixins = zipTree(e4mcJar).matching { it.include 'e4mc.mixins.json' }.singleFile.text
+		def edited = file('.gradle/e4mc/e4mc.mixins.json')
+		edited.parentFile.mkdirs()
+		edited.text = mixins.replaceAll(/"(ConnectionMixin|ServerboundKeyPacketMixin|ServerLoginPacketListenerImplMixin|ClientHandshakePacketListenerImplMixin)",\s*/, '')
+		ant.zip(destfile: e4mcDev) {
+			zipfileset(src: e4mcJar, excludes: 'e4mc.mixins.json')
+			fileset(dir: edited.parentFile)
+		}
+	}
+	modImplementation files(e4mcDev)
+	localRuntime files({ zipTree(e4mcJar).matching { it.include 'META-INF/jars/*.jar' } })
+
+	// Unit tests (src/test) of the code that does not need a running game.
+	testImplementation "org.junit.jupiter:junit-jupiter:${project.junit_version}"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+
+	// The in-game test of the Flashback page: -PflashbackJar=<paths, with ; between them: the jar and the ones inside it>. It must not be packed or shared.
+	if (project.hasProperty('flashbackJar')) {
+		modLocalRuntime files(project.property('flashbackJar').split(';'))
+	}
+
 	if (project.hasProperty('compatTest')) {
 		modLocalRuntime "maven.modrinth:sodium:mc1.21.11-0.8.15-fabric"
 		modLocalRuntime "maven.modrinth:iris:1.10.8+1.21.11-fabric"
 		modLocalRuntime "maven.modrinth:modmenu:17.0.1"
 		modLocalRuntime "mezz.jei:jei-1.21.11-fabric:27.38.0.98"
 	}
+}
+
+test {
+	useJUnitPlatform()
 }
 
 processResources {

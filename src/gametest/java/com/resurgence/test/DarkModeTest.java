@@ -26,6 +26,7 @@ import java.util.TreeMap;
 public class DarkModeTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
+        LostSignal.watch();
         if (!FabricLoader.getInstance().isModLoaded("sodium")) {
             MixinEnvironment.getCurrentEnvironment().audit(); // applies every mixin now, so a wrong target fails here
         }
@@ -80,7 +81,25 @@ public class DarkModeTest implements FabricClientGameTest {
                 context.setScreen(() -> null);
                 context.waitTicks(3);
             }
+            HudTest.run(context, world);
+            ColorTest.run(context);
+            ReplayTest.run(context);
+            InfoTest.run(context, world);
+            HitboxTest.run(context, world);
+            ShieldTest.run(context, world);
+            TweaksTest.run(context, world);
+            StyleTest.run(context, world);
+            GlassTest.run(context, world);
+            SkyTest.run(context, world);
+            WearTest.run(context, world);
+            CapesTest.run(context, world);
+            MenuTest.run(context);
+            LooksTest.run(context, world);
+            HostTest.run(context, world);
+            CrosshairTest.run(context, world);
+            ModesTest.inWorld(context, world);
         }
+        ModesTest.outside(context);
     }
 
     private static void openBlock(ClientGameTestContext context, TestSingleplayerContext world, String block) {

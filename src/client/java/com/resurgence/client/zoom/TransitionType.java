@@ -31,8 +31,8 @@ public enum TransitionType {
                     : -((Math.log(-((1023 * x - 1024) / 1023)) - K.TEN_LN2 + K.LN_1023) / K.TEN_LN2)),
     EASE_IN_OUT_EXP("Ease in/out exp",
             t -> t == 0.0 ? 0.0 : t == 1.0 ? 1.0
-                    : t < 0.5 ? Math.pow(2.0, 20.0 * t - K.LOG2_1023) - K.OFFSET
-                    : 1.0 - Math.pow(2.0, 10.0 - K.LOG2_1023 - 10.0 * t) + K.OFFSET,
+                    : t < 0.5 ? (Math.pow(2.0, 20.0 * t - K.LOG2_1023) - K.OFFSET) / 2
+                    : 1.0 - (Math.pow(2.0, 20.0 * (1.0 - t) - K.LOG2_1023) - K.OFFSET) / 2,
             null);
 
     /** Constants shared by the exponential curves (a separate class so the enum constants can use them). */

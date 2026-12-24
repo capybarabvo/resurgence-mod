@@ -18,12 +18,24 @@ public final class InventoryHud {
     private static final int MINI_PITCH = 11;
     private static final float MINI_ITEM_SCALE = 0.625f; // 16 px item -> 10 px
 
-    static int[] size() {
-        Config c = Config.get();
-        int pitch = c.invHudMini ? MINI_PITCH : NORMAL_PITCH;
-        int w = (c.invHudVertical ? 3 : 9) * pitch + PAD * 2;
-        int h = (c.invHudVertical ? 9 : 3) * pitch + PAD * 2;
-        return new int[]{HudKit.scaled(w, c.invHudScale), HudKit.scaled(h, c.invHudScale)};
+    private static final HudGrid.Space SPACE = new HudGrid.Space(PAD, PAD, 0, 0);
+
+    private static int[][] slot() {
+        int pitch = Config.get().invHudMini ? MINI_PITCH : NORMAL_PITCH;
+        return new int[][]{{pitch, pitch}};
+    }
+
+    private static HudGrid normal(float scale) {
+        return HudGrid.fixed(SLOTS, Config.get().invHudVertical ? 3 : 9, slot(), 0, SPACE, scale);
+    }
+
+    static HudGrid grid(float w, float h) {
+        return HudGrid.best(SLOTS, slot(), SPACE, w, h);
+    }
+
+    static int[] base() {
+        HudGrid grid = normal(1f);
+        return new int[]{grid.width(SLOTS), grid.height(SLOTS)};
     }
 
     static void render(GuiGraphics g, DeltaTracker delta) {
@@ -46,32 +58,32 @@ public final class InventoryHud {
             return;
         }
 
-        int[] size = size();
+        int[] size = Hud.size(Hud.Module.INVENTORY);
+        int[] own = Hud.shape(Hud.Module.INVENTORY);
+        HudGrid grid = own != null ? grid(own[0], own[1]) : normal(Hud.scale(Hud.Module.INVENTORY) / 100f);
         HudKit.panel(g, x, y, size[0], size[1], c.invHudBackground, c.invHudOpacity);
 
         int pitch = c.invHudMini ? MINI_PITCH : NORMAL_PITCH;
-        HudKit.push(g, x, y, c.invHudScale);
+        HudKit.push(g, x, y, grid.scale());
+        var pose = g.pose();
         for (int i = 0; i < SLOTS; i++) {
-            int col = i % 9;
-            int row = i / 9;
-            int sx = PAD + (c.invHudVertical ? row : col) * pitch;
-            int sy = PAD + (c.invHudVertical ? col : row) * pitch;
+            // The normal vertical shape has the rows of the inventory as columns.
+            int at = own == null && c.invHudVertical ? i % 9 * 3 + i / 9 : i;
+            pose.pushMatrix();
+            pose.translate(grid.x(at), grid.y(at));
             if (c.invHudBackground && c.invHudOpacity > 0 && !c.invHudMini) {
-                HudKit.slot(g, sx + 1, sy + 1, pitch - 2);
+                HudKit.slot(g, 1, 1, pitch - 2);
             }
             ItemStack stack = inv.getItem(FIRST_SLOT + i);
-            if (stack.isEmpty()) {
-                continue;
+            if (!stack.isEmpty()) {
+                if (c.invHudMini) {
+                    pose.translate(0.5f, 0.5f);
+                    pose.scale(MINI_ITEM_SCALE, MINI_ITEM_SCALE);
+                } else {
+                    pose.translate(1f, 1f);
+                }
+                item(g, mc, stack, partialTick, c.invHudAnimated);
             }
-            var pose = g.pose();
-            pose.pushMatrix();
-            if (c.invHudMini) {
-                pose.translate(sx + 0.5f, sy + 0.5f);
-                pose.scale(MINI_ITEM_SCALE, MINI_ITEM_SCALE);
-            } else {
-                pose.translate((float) (sx + 1), (float) (sy + 1));
-            }
-            item(g, mc, stack, partialTick, c.invHudAnimated);
             pose.popMatrix();
         }
         HudKit.pop(g);

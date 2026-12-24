@@ -21,11 +21,13 @@ public final class ChatTimestamps {
         if (!cfg.chatTimestampsEnabled || message == null) {
             return message;
         }
-        DateTimeFormatter f = cfg.chatTimestamps24h
-                ? (cfg.chatTimestampsSeconds ? H24_SEC : H24)
-                : (cfg.chatTimestampsSeconds ? H12_SEC : H12);
-        return Component.literal("[" + f.format(LocalTime.now()) + "] ")
+        return Component.literal("[" + format(LocalTime.now(), cfg.chatTimestamps24h, cfg.chatTimestampsSeconds) + "] ")
                 .withStyle(ChatFormatting.GRAY)
                 .append(message);
+    }
+
+    /** Also used by the Clock module. */
+    public static String format(LocalTime time, boolean h24, boolean seconds) {
+        return (h24 ? (seconds ? H24_SEC : H24) : (seconds ? H12_SEC : H12)).format(time);
     }
 }

@@ -42,7 +42,7 @@ public final class ArmorHud {
     private static final int DAMAGE_LEFT = 2;
 
     private static final int PAD = 4;
-    private static final int PITCH = 18;
+    private static final HudGrid.Space SPACE = new HudGrid.Space(PAD, PAD, 6, 2);
     private static final int TEXT_GAP = 4;
     private static final int GOOD = 0xFF7CE38B;
     private static final int OK = 0xFFFFD166;
@@ -99,7 +99,7 @@ public final class ArmorHud {
                     arrows += s.getCount();
                 }
             }
-            return new Row(part, new ItemStack(Items.ARROW), Integer.toString(arrows), arrows > 0 ? HudKit.WHITE : BAD);
+            return new Row(part, arrowIcon(), Integer.toString(arrows), arrows > 0 ? HudKit.WHITE : BAD);
         }
 
         if (part == FREE_SLOTS) {
@@ -109,7 +109,7 @@ public final class ArmorHud {
                     free++;
                 }
             }
-            return new Row(part, new ItemStack(Items.CHEST), Integer.toString(free), free > 0 ? HudKit.WHITE : BAD);
+            return new Row(part, chestIcon(), Integer.toString(free), free > 0 ? HudKit.WHITE : BAD);
         }
 
         ItemStack stack = player.getItemBySlot(EQUIPMENT[part]);
@@ -152,6 +152,24 @@ public final class ArmorHud {
         return new Row(part, stack, text, HudKit.WHITE);
     }
 
+    // Icons of the two counters, made on first use (items do not exist yet when this class is loaded).
+    private static ItemStack arrowIcon;
+    private static ItemStack chestIcon;
+
+    private static ItemStack arrowIcon() {
+        if (arrowIcon == null) {
+            arrowIcon = new ItemStack(Items.ARROW);
+        }
+        return arrowIcon;
+    }
+
+    private static ItemStack chestIcon() {
+        if (chestIcon == null) {
+            chestIcon = new ItemStack(Items.CHEST);
+        }
+        return chestIcon;
+    }
+
     private static ItemStack sample(int part) {
         return new ItemStack(switch (part) {
             case HEAD -> Items.DIAMOND_HELMET;
@@ -183,26 +201,45 @@ public final class ArmorHud {
 
     // ------------------------------------------------------------------ drawing
 
-    private static int[] box(Font font, List<Row> rows) {
+    /** Unscaled size of one part: the text beside the item, or under it. */
+    private static int[][] tiles(Font font, List<Row> rows) {
         int textW = 0;
         for (Row r : rows) {
             if (!r.text().isEmpty()) {
                 textW = Math.max(textW, Math.max(font.width("100%"), font.width(r.text())));
             }
         }
-        int w = PAD * 2 + 16 + (textW > 0 ? TEXT_GAP + textW : 0);
-        int h = PAD * 2 + rows.size() * PITCH - (PITCH - 16);
-        return new int[]{w, h};
+        return textW == 0 ? new int[][]{{16, 16}}
+                : new int[][]{{16 + TEXT_GAP + textW, 16}, {Math.max(16, textW), 17 + font.lineHeight}};
     }
 
-    static int[] size(int part, boolean preview) {
-        List<Row> rows = rows(part, preview);
+    /** @param count how many parts there is room for in a shape of your own: also those that are not worn now */
+    private static HudGrid grid(List<Row> rows, int count, int[] own) {
+        int[][] tiles = tiles(Minecraft.getInstance().font, rows);
+        return own != null ? HudGrid.best(Math.max(count, rows.size()), tiles, SPACE, own[0], own[1])
+                : HudGrid.fixed(rows.size(), 1, tiles, 0, SPACE, Config.get().armorHudScale / 100f);
+    }
+
+    static float contentScale(int part, float w, float h) {
+        List<Row> rows = rows(part, true);
+        return rows.isEmpty() ? 1f : grid(rows, rows.size(), new int[]{Math.round(w), Math.round(h)}).scale();
+    }
+
+    static int[] base(int part) {
+        List<Row> rows = rows(part, true);
         if (rows.isEmpty()) {
             return new int[]{0, 0};
         }
-        Config c = Config.get();
-        int[] box = box(Minecraft.getInstance().font, rows);
-        return new int[]{HudKit.scaled(box[0], c.armorHudScale), HudKit.scaled(box[1], c.armorHudScale)};
+        HudGrid grid = grid(rows, rows.size(), null);
+        return new int[]{Math.round(grid.w()), Math.round(grid.h())};
+    }
+
+    private static int shownParts() {
+        int n = 0;
+        for (int p = 0; p < PARTS; p++) {
+            n += partShown(p) ? 1 : 0;
+        }
+        return n;
     }
 
     static void render(GuiGraphics g, DeltaTracker delta) {
@@ -210,46 +247,55 @@ public final class ArmorHud {
         if (!c.armorHudEnabled || HudKit.hidden(c.armorHudShowWithDebug)) {
             return;
         }
+        // Stored positions: draw() keeps them on screen itself, so the inventory is only read once per frame.
         if (c.armorHudMoveAll) {
-            draw(g, -1, Hud.getX(Hud.Module.ARMOR), Hud.getY(Hud.Module.ARMOR), false);
+            draw(g, Hud.Module.ARMOR, c.armorHudX, c.armorHudY, false);
             return;
         }
         for (Hud.Module m : Hud.Module.values()) {
             if (m.armorPart >= 0 && partShown(m.armorPart)) {
-                draw(g, m.armorPart, Hud.getX(m), Hud.getY(m), false);
+                draw(g, m, c.armorPartX[m.armorPart], c.armorPartY[m.armorPart], false);
             }
         }
     }
 
-    static void draw(GuiGraphics g, int part, int x, int y, boolean preview) {
-        List<Row> rows = rows(part, preview);
+    static void draw(GuiGraphics g, Hud.Module m, int x, int y, boolean preview) {
+        List<Row> rows = rows(m.armorPart, preview);
         if (rows.isEmpty()) {
             return;
         }
         Config c = Config.get();
         Font font = Minecraft.getInstance().font;
-        int[] box = box(font, rows);
-        HudKit.panel(g, x, y, HudKit.scaled(box[0], c.armorHudScale), HudKit.scaled(box[1], c.armorHudScale),
-                c.armorHudBackground, c.armorHudOpacity);
+        HudGrid grid = grid(rows, m.armorPart >= 0 ? 1 : shownParts(), Hud.shape(m));
+        int w = grid.width(rows.size());
+        int h = grid.height(rows.size());
+        x = Hud.fitX(x, w);
+        y = Hud.fitY(y, h);
+        HudKit.panel(g, x, y, w, h, c.armorHudBackground, c.armorHudOpacity);
 
-        HudKit.push(g, x, y, c.armorHudScale);
-        int ry = PAD;
-        for (Row r : rows) {
+        HudKit.push(g, x, y, grid.scale());
+        var pose = g.pose();
+        for (int i = 0; i < rows.size(); i++) {
+            Row r = rows.get(i);
+            boolean under = grid.tile() == 1;
+            pose.pushMatrix();
+            pose.translate(grid.x(i), grid.y(i));
+            int ix = under ? (grid.tileW() - 16) / 2 : 0;
             ItemStack stack = r.stack();
             if (stack.isEmpty()) {
-                g.blitSprite(RenderPipelines.GUI_TEXTURED, EMPTY_ICONS[r.part()], PAD, ry, 16, 16);
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, EMPTY_ICONS[r.part()], ix, 0, 16, 16);
             } else {
-                g.renderItem(stack, PAD, ry);
+                g.renderItem(stack, ix, 0);
                 // Our own bar, so that the "Bars" option can turn it off.
                 if (c.armorHudBars && stack.isBarVisible()) {
-                    g.fill(PAD + 2, ry + 13, PAD + 15, ry + 15, 0xFF000000);
-                    g.fill(PAD + 2, ry + 13, PAD + 2 + stack.getBarWidth(), ry + 14, stack.getBarColor() | 0xFF000000);
+                    g.fill(ix + 2, 13, ix + 15, 15, 0xFF000000);
+                    g.fill(ix + 2, 13, ix + 2 + stack.getBarWidth(), 14, stack.getBarColor() | 0xFF000000);
                 }
             }
             if (!r.text().isEmpty()) {
-                g.drawString(font, r.text(), PAD + 16 + TEXT_GAP, ry + 4, r.color(), true);
+                g.drawString(font, r.text(), under ? (grid.tileW() - font.width(r.text())) / 2 : 16 + TEXT_GAP, under ? 17 : 4, r.color(), true);
             }
-            ry += PITCH;
+            pose.popMatrix();
         }
         HudKit.pop(g);
     }

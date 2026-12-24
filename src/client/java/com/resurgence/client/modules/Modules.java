@@ -1,6 +1,14 @@
 package com.resurgence.client.modules;
 
 import com.resurgence.client.Config;
+import com.resurgence.client.cosmetics.Capes;
+import com.resurgence.client.cosmetics.Cosmetics;
+import com.resurgence.client.cosmetics.Looks;
+import com.resurgence.client.hud.InfoHud;
+import com.resurgence.client.hud.MediaPlayer;
+import com.resurgence.client.ui.TitleMenu;
+import com.resurgence.client.world.DeathEffects;
+import com.resurgence.client.world.LocalWorld;
 import com.resurgence.client.zoom.Zoom;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -11,7 +19,7 @@ import net.minecraft.client.Minecraft;
 import java.util.Locale;
 
 /**
- * Every-tick work of the modules that have no HUD box of their own: Zoom, Fullbright and Auto GG.
+ * Every-tick work of the modules that have no HUD box of their own: Zoom, the window border and Auto GG.
  * Chat Timestamps lives in ChatTimestamps + the mixin.
  */
 public final class Modules {
@@ -32,15 +40,35 @@ public final class Modules {
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ggAtTick = -1L;
+            ReachDisplay.clear();
+            Combo.clear();
         });
-        // The game saves options on exit: put the player's own brightness back first.
-        ClientLifecycleEvents.CLIENT_STOPPING.register(Fullbright::onStopping);
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            Session.join();
+            ShieldStatus.join();
+        });
+        Cosmetics.register();
+        DeathEffects.register();
+        ReachDisplay.register();
+        Combo.register();
+        ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> MediaPlayer.setActive(false));
     }
 
     private static void onTick(Minecraft mc) {
         tick++;
+        MediaPlayer.setActive(Config.get().mediaEnabled); // starts / stops the background reader
         Zoom.tick(mc);
-        Fullbright.tick(mc);
+        WindowBorder.tick(mc);
+        Motion.tick(mc.isPaused() ? null : mc.player);
+        InfoHud.tick();
+        ShieldImage.tick();
+        TitleMenu.tickBackground();
+        Cosmetics.tick(mc);
+        Capes.tick(mc);
+        Looks.tick(mc);
+        StreamerMode.tick(mc);
+        TournamentMode.tick();
+        LocalWorld.tick(mc);
         tickAutoGg(mc);
     }
 
@@ -75,14 +103,14 @@ public final class Modules {
         }
     }
 
-    /** One plain chat line: no control characters, never a command, at most 256 characters. */
+    /** One plain chat line: no control characters or section signs (servers kick for those), never a command, at most 256 characters. */
     static String cleanMessage(String s) {
         if (s == null) {
             return "";
         }
         StringBuilder sb = new StringBuilder();
         for (char c : s.toCharArray()) {
-            if (c >= ' ' && c != '\u007f') {
+            if (c >= ' ' && c != '\u007f' && c != '\u00a7') {
                 sb.append(c);
             }
         }

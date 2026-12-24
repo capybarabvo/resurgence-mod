@@ -1,6 +1,7 @@
 package com.resurgence.client.hud;
 
 import com.resurgence.client.Config;
+import com.resurgence.client.ui.QuadBatch;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
@@ -14,7 +15,9 @@ import net.minecraft.client.gui.GuiGraphics;
 public final class CrosshairShape {
     private CrosshairShape() {}
 
-    public static final String[] STYLES = {"Cross", "T", "Dot", "Circle", "Diamond", "X"};
+    public static final String[] STYLES = {"Cross", "T", "Dot", "Circle", "Diamond", "X", "Drawing"};
+    /** Index in STYLES: not a shape, but the 32 x 32 pixels of the editor. */
+    public static final int DRAWING = 6;
     public static final String[] COLOR_NAMES = {
             "White", "Green", "Red", "Cyan", "Yellow", "Magenta", "Orange", "Blue", "Black"};
     public static final int[] COLORS = {
@@ -42,10 +45,6 @@ public final class CrosshairShape {
         return cached;
     }
 
-    public static int color(int index) {
-        return COLORS[Math.max(0, Math.min(COLORS.length - 1, index))];
-    }
-
     /** Multiplies the alpha of a color by percent / 100. */
     public static int withOpacity(int argb, int percent) {
         int a = Math.round((argb >>> 24) * Math.max(0, Math.min(100, percent)) / 100f);
@@ -61,17 +60,20 @@ public final class CrosshairShape {
     public static void draw(GuiGraphics g, Shape sh, int cx, int cy, float guiScale, int bodyColor, int outlineColor) {
         g.pose().pushMatrix();
         g.pose().scale(1f / guiScale, 1f / guiScale);
-        fillAll(g, sh.outline(), cx, cy, outlineColor);
-        fillAll(g, sh.body(), cx, cy, bodyColor);
+        fillAll(sh.outline(), cx, cy, outlineColor);
+        fillAll(sh.body(), cx, cy, bodyColor);
+        BATCH.flush(g);
         g.pose().popMatrix();
     }
 
-    private static void fillAll(GuiGraphics g, int[] r, int cx, int cy, int color) {
+    private static final QuadBatch BATCH = new QuadBatch();
+
+    private static void fillAll(int[] r, int cx, int cy, int color) {
         if ((color >>> 24) == 0) {
             return; // alpha 0 would be drawn as opaque by the game
         }
         for (int i = 0; i < r.length; i += 4) {
-            g.fill(cx + r[i], cy + r[i + 1], cx + r[i + 2], cy + r[i + 3], color);
+            BATCH.fill(cx + r[i], cy + r[i + 1], cx + r[i + 2], cy + r[i + 3], color);
         }
     }
 

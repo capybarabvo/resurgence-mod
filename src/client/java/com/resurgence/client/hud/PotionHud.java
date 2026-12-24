@@ -21,6 +21,8 @@ public final class PotionHud {
 
     private static final int PAD = 4;
     private static final int ICON = 18;
+    /** A shape of your own has room for this many at least, so that one effect alone is not drawn huge. */
+    private static final int ROOM = 2;
     private static final int BASE_GAP = 5; // the gap option (-5..5) is added to this, so tiles never overlap
     private static final String[] ROMAN = {"II", "III", "IV", "V", "VI", "VII", "VIII", "IX"};
 
@@ -43,17 +45,36 @@ public final class PotionHud {
                 }
             }
         }
+        if (preview && (out.isEmpty() || out.size() < ROOM && Hud.shape(Hud.Module.POTIONS) != null)) {
+            for (MobEffectInstance e : samples()) {
+                if (out.size() < ROOM && out.stream().noneMatch(o -> o.getEffect().equals(e.getEffect()))) {
+                    out.add(e);
+                }
+            }
+        }
+        if (out.size() < 2) {
+            return out;
+        }
         // Longest first; the name keeps equal durations from swapping places.
         out.sort(Comparator.<MobEffectInstance>comparingInt(
                         e -> e.isInfiniteDuration() ? Integer.MAX_VALUE : e.getDuration()).reversed()
                 .thenComparing(e -> e.getEffect().getRegisteredName()));
-        return preview && out.isEmpty() ? samples() : out;
+        return out;
     }
 
     private static String time(MobEffectInstance e) {
         Minecraft mc = Minecraft.getInstance();
         float tickRate = mc.level == null ? 20f : mc.level.tickRateManager().tickrate();
         return MobEffectUtil.formatDuration(e, 1f, tickRate).getString();
+    }
+
+    /** Time left of every effect, or nothing in mini mode, which has no text. */
+    private static String[] times(List<MobEffectInstance> list) {
+        String[] out = new String[Config.get().potionHudMini ? 0 : list.size()];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = time(list.get(i));
+        }
+        return out;
     }
 
     private static String level(MobEffectInstance e, boolean allLevels) {
@@ -67,38 +88,41 @@ public final class PotionHud {
         return allLevels ? Integer.toString(level) : "\u221e";
     }
 
-    /** Unscaled size of one effect. */
-    private static int[] tile(Font font, List<MobEffectInstance> list) {
-        Config c = Config.get();
-        if (c.potionHudMini) {
-            return new int[]{ICON, ICON + 4};
+    /** Unscaled size of one effect: the time beside the icon, or under it. */
+    private static int[][] tiles(Font font, String[] times) {
+        if (Config.get().potionHudMini) {
+            return new int[][]{{ICON, ICON + 4}};
         }
         int textW = font.width("00:00");
-        for (MobEffectInstance e : list) {
-            textW = Math.max(textW, font.width(time(e)));
+        for (String time : times) {
+            textW = Math.max(textW, font.width(time));
         }
-        return c.potionHudHorizontal
-                ? new int[]{Math.max(ICON, textW), ICON + 2 + font.lineHeight}
-                : new int[]{ICON + 4 + textW, ICON};
+        return new int[][]{{ICON + 4 + textW, ICON}, {Math.max(ICON, textW), ICON + 2 + font.lineHeight}};
     }
 
-    private static int[] box(int[] tile, int count) {
+    private static HudGrid grid(int count, String[] times, int[] own) {
         Config c = Config.get();
-        int along = c.potionHudHorizontal ? tile[0] : tile[1];
-        int length = count * along + (count - 1) * (BASE_GAP + c.potionHudGap);
-        return c.potionHudHorizontal
-                ? new int[]{length + PAD * 2, tile[1] + PAD * 2}
-                : new int[]{tile[0] + PAD * 2, length + PAD * 2};
+        int[][] tiles = tiles(Minecraft.getInstance().font, times);
+        int gap = BASE_GAP + c.potionHudGap;
+        HudGrid.Space space = new HudGrid.Space(PAD, PAD, gap, gap);
+        if (own != null) {
+            return HudGrid.best(Math.max(count, ROOM), tiles, space, own[0], own[1]);
+        }
+        return HudGrid.fixed(count, c.potionHudHorizontal ? count : 1, tiles, c.potionHudHorizontal ? tiles.length - 1 : 0, space, c.potionHudScale / 100f);
     }
 
-    static int[] size(boolean preview) {
-        Config c = Config.get();
-        List<MobEffectInstance> list = effects(preview);
+    static float contentScale(float w, float h) {
+        List<MobEffectInstance> list = effects(true);
+        return grid(list.size(), times(list), new int[]{Math.round(w), Math.round(h)}).scale();
+    }
+
+    static int[] base() {
+        List<MobEffectInstance> list = effects(true);
         if (list.isEmpty()) {
             return new int[]{0, 0};
         }
-        int[] box = box(tile(Minecraft.getInstance().font, list), list.size());
-        return new int[]{HudKit.scaled(box[0], c.potionHudScale), HudKit.scaled(box[1], c.potionHudScale)};
+        HudGrid grid = grid(list.size(), times(list), null);
+        return new int[]{Math.round(grid.w()), Math.round(grid.h())};
     }
 
     static void render(GuiGraphics g, DeltaTracker delta) {
@@ -106,7 +130,7 @@ public final class PotionHud {
         if (!c.potionHudEnabled || HudKit.hidden(c.potionHudShowWithDebug)) {
             return;
         }
-        draw(g, Hud.getX(Hud.Module.POTIONS), Hud.getY(Hud.Module.POTIONS), false);
+        draw(g, c.potionHudX, c.potionHudY, false); // draw() keeps the stored position on screen
     }
 
     static void draw(GuiGraphics g, int x, int y, boolean preview) {
@@ -116,40 +140,43 @@ public final class PotionHud {
             return;
         }
         Font font = Minecraft.getInstance().font;
-        int[] tile = tile(font, list);
-        int[] box = box(tile, list.size());
-        HudKit.panel(g, x, y, HudKit.scaled(box[0], c.potionHudScale), HudKit.scaled(box[1], c.potionHudScale),
-                c.potionHudBackground, c.potionHudOpacity);
+        String[] times = times(list);
+        HudGrid grid = grid(list.size(), times, Hud.shape(Hud.Module.POTIONS));
+        int w = grid.width(list.size());
+        int h = grid.height(list.size());
+        x = Hud.fitX(x, w);
+        y = Hud.fitY(y, h);
+        HudKit.panel(g, x, y, w, h, c.potionHudBackground, c.potionHudOpacity);
 
-        HudKit.push(g, x, y, c.potionHudScale);
-        int step = (c.potionHudHorizontal ? tile[0] : tile[1]) + BASE_GAP + c.potionHudGap;
+        HudKit.push(g, x, y, grid.scale());
+        var pose = g.pose();
         for (int i = 0; i < list.size(); i++) {
             MobEffectInstance e = list.get(i);
-            int tx = PAD + (c.potionHudHorizontal ? i * step : 0);
-            int ty = PAD + (c.potionHudHorizontal ? 0 : i * step);
-            boolean centered = c.potionHudHorizontal && !c.potionHudMini;
-            int ix = centered ? tx + (tile[0] - ICON) / 2 : tx;
+            pose.pushMatrix();
+            pose.translate(grid.x(i), grid.y(i));
+            int ix = grid.tile() == 1 ? (grid.tileW() - ICON) / 2 : 0;
 
-            g.blitSprite(RenderPipelines.GUI_TEXTURED, Gui.getMobEffectSprite(e.getEffect()), ix, ty, ICON, ICON);
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, Gui.getMobEffectSprite(e.getEffect()), ix, 0, ICON, ICON);
             String level = level(e, c.potionHudAllLevels);
             if (!level.isEmpty()) {
-                g.drawString(font, level, ix + ICON - font.width(level) + 1, ty - 1, HudKit.WHITE, true);
+                g.drawString(font, level, ix + ICON - font.width(level) + 1, -1, HudKit.WHITE, true);
             }
 
             if (c.potionHudMini) {
                 float left = e.isInfiniteDuration() ? 1f
                         : Math.min(1f, e.getDuration() / (c.potionHudBarSeconds * 20f));
                 int color = e.getEffect().value().getColor() | 0xFF000000;
-                g.fill(ix, ty + ICON + 2, ix + ICON, ty + ICON + 4, 0x50000000);
-                g.fill(ix, ty + ICON + 2, ix + Math.max(1, Math.round(ICON * left)), ty + ICON + 4, color);
+                g.fill(ix, ICON + 2, ix + ICON, ICON + 4, 0x50000000);
+                g.fill(ix, ICON + 2, ix + Math.max(1, Math.round(ICON * left)), ICON + 4, color);
             } else {
-                String time = time(e);
-                if (c.potionHudHorizontal) {
-                    g.drawString(font, time, tx + (tile[0] - font.width(time)) / 2, ty + ICON + 2, HudKit.WHITE, true);
+                String time = times[i];
+                if (grid.tile() == 1) {
+                    g.drawString(font, time, (grid.tileW() - font.width(time)) / 2, ICON + 2, HudKit.WHITE, true);
                 } else {
-                    g.drawString(font, time, tx + ICON + 4, ty + 5, HudKit.WHITE, true);
+                    g.drawString(font, time, ICON + 4, 5, HudKit.WHITE, true);
                 }
             }
+            pose.popMatrix();
         }
         HudKit.pop(g);
     }

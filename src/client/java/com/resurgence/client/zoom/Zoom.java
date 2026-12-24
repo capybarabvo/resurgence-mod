@@ -7,6 +7,7 @@ package com.resurgence.client.zoom;
 
 import com.resurgence.client.Config;
 import com.resurgence.client.Keybinds;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -56,6 +57,11 @@ public final class Zoom {
     public static void tick(Minecraft mc) {
         Config cfg = Config.get();
         if (!cfg.zoomEnabled) {
+            // Presses while the module is off must not fire all at once when it is turned on.
+            drain(Keybinds.ZOOM);
+            drain(Keybinds.ZOOM_SECONDARY);
+            drain(Keybinds.ZOOM_IN);
+            drain(Keybinds.ZOOM_OUT);
             if (wasEnabled) {
                 wasEnabled = false;
                 zooming = false;
@@ -72,6 +78,7 @@ public final class Zoom {
 
         if (cfg.zoomKeyBehaviour == ZoomOptions.KeyBehaviour.HOLD) {
             zooming = Keybinds.ZOOM != null && Keybinds.ZOOM.isDown();
+            drain(Keybinds.ZOOM); // or switching to "Toggle" would replay every press made in "Hold"
         } else {
             while (Keybinds.ZOOM != null && Keybinds.ZOOM.consumeClick()) {
                 zooming = !zooming;
@@ -89,12 +96,22 @@ public final class Zoom {
                 scrollSteps--;
             }
             scrollSteps = Math.max(0, Math.min(cfg.zoomScrollSteps, scrollSteps));
+        } else {
+            drain(Keybinds.ZOOM_IN);
+            drain(Keybinds.ZOOM_OUT);
         }
 
         handleSpyglass(mc, prevZooming);
 
         MAIN.tick(zooming, scrollSteps);
         SECONDARY.tick(secondaryZooming, scrollSteps);
+    }
+
+    /** Forgets the presses of a key that were not handled. */
+    private static void drain(KeyMapping key) {
+        while (key != null && key.consumeClick()) {
+            // nothing: only the counter is emptied
+        }
     }
 
     /** Called by the camera for every frame: how many times the FOV is divided. */

@@ -8,8 +8,15 @@
   "key.resurgence-client.zoom_secondary": "Secondary zoom",
   "key.resurgence-client.zoom_in": "Zoom in",
   "key.resurgence-client.zoom_out": "Zoom out",
+  "key.resurgence-client.fullbright": "Toggle Fullbright",
   "key.resurgence-client.toggle_inventory_huds": "Toggle Inventory, Potion and Armor HUD",
   "key.resurgence-client.toggle_inventory_hud": "Toggle Inventory HUD",
   "key.resurgence-client.toggle_potion_hud": "Toggle Potion HUD",
+  "key.resurgence-client.toggle_hitboxes": "Toggle Custom Hitboxes",
+  "key.resurgence-client.replay_record": "Flashback: start or save the recording",
+  "key.resurgence-client.next_profile": "Next profile",
+  "key.resurgence-client.replay_pause": "Flashback: pause the recording",
+  "key.resurgence-client.toggle_streamer": "Toggle Streamer Mode",
+  "key.resurgence-client.toggle_tournament": "Toggle Tournament Mode",
   "key.resurgence-client.toggle_armor_hud": "Toggle Armor HUD"
 }

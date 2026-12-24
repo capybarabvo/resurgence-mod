@@ -1,32 +1,50 @@
 package com.resurgence.client.mixin;
 
-import com.resurgence.client.modules.Fullbright;
+/* Hooks taken from BactroMod by Bactrosaurus (https://github.com/Bactrosaurus/bactromod), LGPL-3.0, used with the author's permission. */
+
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.resurgence.client.modules.Tweaks;
+import com.resurgence.client.sky.Sky;
 import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.FogRenderer;
+import net.minecraft.client.renderer.fog.environment.FogEnvironment;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.material.FogType;
 import org.joml.Vector4f;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Fullbright's "fog brightness": the colour of the fog is scaled up so the distance does not fade to black. */
-@Mixin(FogRenderer.class)
+import java.util.List;
+
+/** Fog module: runs when every distance is known, just before they are sent to the GPU. */
+@Mixin(value = FogRenderer.class, priority = 1500)
 public abstract class FogRendererMixin {
-    // static: works whether the target method is static or not
-    @Inject(method = "computeFogColor", at = @At("RETURN"), require = 0)
-    private static void resurgence$brightenFog(Camera camera, float partialTick, ClientLevel level, int renderDistance,
-                                               float darkenWorldAmount, CallbackInfoReturnable<Vector4f> cir) {
-        float strength = Fullbright.fogStrength();
-        Vector4f color = cir.getReturnValue();
-        if (strength <= 0f || color == null) {
-            return;
+    @Shadow @Final private static List<FogEnvironment> FOG_ENVIRONMENTS;
+
+    /** Visuals: the fog ends in the color of the custom sky. */
+    @ModifyReturnValue(method = "computeFogColor", at = @At("RETURN"))
+    private Vector4f resurgence$skyFog(Vector4f color, Camera camera) {
+        return Sky.fog(color, camera);
+    }
+
+    @Inject(method = "setupFog", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/systems/RenderSystem;getDevice()Lcom/mojang/blaze3d/systems/GpuDevice;", ordinal = 0))
+    private void resurgence$fog(Camera camera, int renderDistance, DeltaTracker delta, float darken, ClientLevel level,
+                                CallbackInfoReturnable<Vector4f> cir, @Local FogType type, @Local FogData fog) {
+        Entity entity = camera.entity();
+        for (FogEnvironment env : FOG_ENVIRONMENTS) {
+            if (env.isApplicable(type, entity)) { // the game uses the first match too
+                Tweaks.applyFog(env, fog, renderDistance);
+                return;
+            }
         }
-        float brightest = Math.max(color.x(), Math.max(color.y(), color.z()));
-        if (brightest <= 0f) {
-            return;
-        }
-        float scale = 1f + strength * (1f / brightest - 1f); // lerp(strength, 1, 1 / brightest)
-        color.mul(scale, scale, scale, 1f);
     }
 }

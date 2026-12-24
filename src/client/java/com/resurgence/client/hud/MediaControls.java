@@ -8,46 +8,18 @@ import net.minecraft.client.gui.screens.ChatScreen;
 
 /**
  * Mouse input of the Media Player card. The HUD can only be clicked while the cursor is free, so the
- * buttons and the progress bar work while the chat is open. Also holds the card's layout, so what is
- * drawn and what can be clicked always match.
+ * buttons and the progress bar work while the chat is open.
  */
 public final class MediaControls {
     private MediaControls() {}
 
-    static final int BUTTON = 14;
-    private static final int BUTTON_GAP = 6;
+    /** What the player must accept for button i to work. */
+    static final int[] CONTROL = {MediaPlayer.CAN_PREVIOUS, MediaPlayer.CAN_TOGGLE, MediaPlayer.CAN_NEXT};
 
     private static int mouseX = -1;
     private static int mouseY = -1;
     /** The track being scrubbed (mouse button held on the bar), or null. */
     private static MediaPlayer.Track scrubbing;
-
-    // ------------------------------------------------------------------ layout
-
-    static int height(Config cfg) {
-        return cfg.mediaProgress ? 52 : 46;
-    }
-
-    /** Left edge of button i (0 = previous, 1 = play / pause, 2 = next). */
-    static int buttonX(int x, int w, int i) {
-        return x + (w - BUTTON * 3 - BUTTON_GAP * 2) / 2 + i * (BUTTON + BUTTON_GAP);
-    }
-
-    static int buttonY(int y, Config cfg) {
-        return y + (cfg.mediaProgress ? 35 : 29);
-    }
-
-    static int barX(int x) {
-        return x + 6;
-    }
-
-    static int barWidth(Config cfg) {
-        return cfg.mediaWidth - 12;
-    }
-
-    static int barY(int y) {
-        return y + 30;
-    }
 
     // ------------------------------------------------------------------ state for drawing
 
@@ -57,13 +29,23 @@ public final class MediaControls {
         return mc.screen instanceof ChatScreen && !mc.options.hideGui;
     }
 
-    static boolean overButton(int x, int y, int i, Config cfg) {
-        return active() && inside(mouseX, mouseY, buttonX(x, cfg.mediaWidth, i), buttonY(y, cfg), BUTTON, BUTTON);
+    static boolean overButton(int i, Config cfg) {
+        MediaLayout l = MediaLayout.now();
+        return active() && inside(localX(l), localY(l), l.buttonX(i), l.buttonY(), MediaLayout.BUTTON, MediaLayout.BUTTON);
     }
 
-    static boolean overBar(int x, int y, Config cfg) {
-        return active() && cfg.mediaProgress
-                && inside(mouseX, mouseY, barX(x), barY(y) - 3, barWidth(cfg), 8);
+    static boolean overBar(Config cfg) {
+        MediaLayout l = MediaLayout.now();
+        return active() && cfg.mediaProgress && inside(localX(l), localY(l), l.barX(), l.barY() - 3, l.barW(), 8);
+    }
+
+    /** The mouse in the pixels of the card. */
+    private static float localX(MediaLayout l) {
+        return (mouseX - Hud.getX(Hud.Module.MEDIA)) / l.scale();
+    }
+
+    private static float localY(MediaLayout l) {
+        return (mouseY - Hud.getY(Hud.Module.MEDIA)) / l.scale();
     }
 
     static boolean isScrubbing(MediaPlayer.Track t) {
@@ -71,8 +53,9 @@ public final class MediaControls {
     }
 
     /** Where the mouse is along the bar, 0..1. */
-    static float mouseFraction(int x, Config cfg) {
-        return Math.max(0f, Math.min(1f, (mouseX - barX(x)) / (float) barWidth(cfg)));
+    static float mouseFraction(Config cfg) {
+        MediaLayout l = MediaLayout.now();
+        return Math.max(0f, Math.min(1f, (localX(l) - l.barX()) / l.barW()));
     }
 
     // ------------------------------------------------------------------ input
@@ -106,27 +89,25 @@ public final class MediaControls {
         }
         mouseX = mx;
         mouseY = my;
-        int x = cfg.mediaX;
-        int y = cfg.mediaY;
-        if (overButton(x, y, 0, cfg)) {
+        if (overButton(0, cfg)) {
             if (t.can(MediaPlayer.CAN_PREVIOUS)) {
                 MediaPlayer.previous();
             }
             return true;
         }
-        if (overButton(x, y, 1, cfg)) {
+        if (overButton(1, cfg)) {
             if (t.can(MediaPlayer.CAN_TOGGLE)) {
                 MediaPlayer.playPause();
             }
             return true;
         }
-        if (overButton(x, y, 2, cfg)) {
+        if (overButton(2, cfg)) {
             if (t.can(MediaPlayer.CAN_NEXT)) {
                 MediaPlayer.next();
             }
             return true;
         }
-        if (overBar(x, y, cfg) && t.seekable()) {
+        if (overBar(cfg) && t.seekable()) {
             scrubbing = t;
             return true;
         }
@@ -144,7 +125,7 @@ public final class MediaControls {
         MediaPlayer.Track t = MediaPlayer.current();
         if (t != null && sameMedia(from, t) && t.seekable()) {
             Config cfg = Config.get();
-            MediaPlayer.seek(mouseFraction(cfg.mediaX, cfg) * t.len());
+            MediaPlayer.seek(mouseFraction(cfg) * t.len());
         }
         return true;
     }
@@ -153,7 +134,7 @@ public final class MediaControls {
         return a.title().equals(b.title()) && a.artist().equals(b.artist());
     }
 
-    private static boolean inside(int mx, int my, int x, int y, int w, int h) {
+    private static boolean inside(float mx, float my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 }

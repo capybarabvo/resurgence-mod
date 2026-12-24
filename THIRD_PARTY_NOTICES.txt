@@ -1,7 +1,8 @@
 THIRD PARTY NOTICES
 ===================
 
-ReGlass (design reference for the Liquid Glass theme: rim light, shadow, glass tint)
+ReGlass (optics of the glass in the two Liquid Glass themes - bent edges, color fringes, rim light, shadow - and
+the idea of glass for the hotbar, the containers, the buttons and the tooltips of the game)
 https://github.com/RedxAx/ReGlass
 
 MIT License
@@ -125,10 +126,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 -------------------------------------------------------------------
 
-WalksyLib (colors and proportions of the Default theme)
+WalksyLib (colors and proportions of the Default theme, light and dark glass palettes of the Liquid Glass
+themes, limits for the brightness behind the glass)
 https://github.com/Walksy/WalksyLib - MIT License, Copyright (c) 2026 Walksy.
 
 -------------------------------------------------------------------
+
+Skyboxify (reference for the skies of resource packs in the Visuals tab: where the game draws its sky, and
+the sky format of MCPatcher and OptiFine)
+https://modrinth.com/mod/skyboxify - GPL-3.0, used with the author's permission.
+Changes: no code was copied; reading and drawing the skies was written anew for this mod.
+
+--------------------------------------------------------------------
 
 Default Dark Mode (textures of the Dark Mode module)
 by nebulr - https://github.com/nebuIr/Default-Dark-Mode - release 2026.2.0 (Minecraft 1.21.11)
@@ -144,3 +153,202 @@ not included.
 
 Textures for other mods are based on those mods' artwork. The license files the pack ships for them are
 in assets/resurgence-client/darkmode/licenses/<mod id>/. Some of those mods reserve all rights.
+
+-------------------------------------------------------------------
+
+Natural Motion Blur (Motion Blur module)
+by ItsPasi - https://github.com/ItsPasi/natural-motionblur-fabric - version 1.4.5 (Minecraft 1.21.11)
+https://modrinth.com/mod/natural-motion-blur
+Used with the author's permission. License: GNU Lesser General Public License v3.0
+as declared on Modrinth, full
+text in assets/resurgence-client/licenses/LGPL-3.0.txt (its repository carries the text of the GNU GPL v3.0).
+
+Changes: the shaders and post effects (assets/resurgence-client/shaders/post, post_effect) are unmodified
+except for their namespace. The Java side is rewritten in MotionBlur.java: it keeps only the frames it
+needs in video memory and frees them while the module is off. The OBS / Spout output is not included.
+
+-------------------------------------------------------------------
+
+BactroMod (Fullbright, No Night Vision, Fog, Low Fire, Low Shield, Item Scaling, Overlays, Boat Map,
+Riptide Shield Fix, Gamemode Switcher and Dark Window Border modules)
+by Bactrosaurus - https://github.com/Bactrosaurus/bactromod - https://modrinth.com/mod/bactromod
+Used with the author's permission. License: GNU Lesser General Public License v3.0
+full text in
+assets/resurgence-client/licenses/LGPL-3.0.txt.
+
+Changes: ported to Minecraft 1.21.11 where a feature only exists for later versions; every feature can be
+switched while playing, in the Resurgence menu.
+
+-------------------------------------------------------------------
+
+Custom Hitboxes (Custom Hitboxes module)
+by Walksy - https://github.com/Walksy/Custom-Hitboxes - https://modrinth.com/mod/custom-hitboxes
+Used with the author's permission.
+
+Changes: rewritten for the gizmos of Minecraft 1.21.11 and the Resurgence menu, without WalksyLib.
+
+MIT License
+
+Copyright (c) 2026 Walksy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------
+
+Shield Statuses (Shield Status module)
+by Walksy - https://github.com/Walksy/ShieldStatus - https://modrinth.com/mod/shield-statuses
+Used with the author's permission.
+
+Changes: rewritten for Minecraft 1.21.11 and the Resurgence menu, without WalksyLib.
+
+MIT License
+
+Copyright (c) 2025 Walksy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------
+
+SideShieldTexturePack (Side Shield module)
+https://modrinth.com/resourcepack/sideshieldpack
+MIT License, used with the author's permission.
+
+Changes: only the first person positions of the shield are used, built into the mod, with a transition between them.
+
+-------------------------------------------------------------------
+
+JCodec 0.2.5 (videos of the Shield Image module)
+https://github.com/jcodec/jcodec
+Included unchanged as a library.
+
+Copyright 2008-2019 JCodecProject
+
+Redistribution  and  use  in   source  and   binary   forms,  with  or  without 
+modification, are permitted provided  that the following  conditions  are  met:
+
+Redistributions of  source code  must  retain the above  copyright notice, this
+list of conditions and the following disclaimer. Redistributions in binary form
+must  reproduce  the above  copyright notice, this  list of conditions  and the
+following disclaimer in the documentation and/or other  materials provided with
+the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING,  BUT NOT LIMITED TO, THE  IMPLIED
+WARRANTIES  OF  MERCHANTABILITY  AND  FITNESS  FOR  A  PARTICULAR  PURPOSE  ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY,  OR CONSEQUENTIAL DAMAGES
+(INCLUDING,  BUT NOT LIMITED TO,  PROCUREMENT OF SUBSTITUTE GOODS  OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS;  OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY  THEORY  OF  LIABILITY,  WHETHER  IN  CONTRACT,  STRICT LIABILITY,  OR TORT 
+(INCLUDING  NEGLIGENCE OR OTHERWISE)  ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+-------------------------------------------------------------------
+
+Bauloo Styles 1.6.0 (textures of the Styles tab)
+https://baulooprac.xyz
+Copyright (c) 2026 bauloo. All rights reserved.
+Textures and models in resurgence-styles/, used with the author's permission.
+Styles that come from texture packs belong to the people who made those packs.
+
+-------------------------------------------------------------------
+
+Awerial's Pack Editor 1.45.7 (color styles and older texture names of the Styles tab)
+https://awerial.awerial.workers.dev
+Copyright (c) Awerial
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------
+
+Void Wyvern Greatsword (void_sword.bbmodel, a cosmetic for the back)
+Model, texture and the numbers of its swing come from a Figura avatar that the owner of this project provided. The files name no author.
+The other models in resurgence-cosmetics/ were made for this mod.
+
+-------------------------------------------------------------------
+
+e4mc 6.2.3 by skyevg (the relay of Host World)
+https://github.com/vgskye/e4mc-minecraft-architectury
+Included unchanged as a library. It contains parts of Netty QUIC (Apache License 2.0) and other libraries.
+
+MIT License
+
+Copyright (c) 2024 Skye
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------
+
+Ideas without code or files of the original
+
+Cape Provider by litetex (which services have capes, where they answer, and the shape of the answers)
+https://github.com/litetex-oss/mcm-cape-provider - LGPL-2.1-or-later
+
+Wavey Capes by tr7zw (capes that move like cloth)
+https://github.com/tr7zw/WaveyCapes - tr7zw Protective License

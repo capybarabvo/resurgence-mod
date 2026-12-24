@@ -423,67 +423,6 @@ final class Raster {
     }
 
     /**
-     * Soft drop shadow OUTSIDE the shape (the glass above it stays clean): a few rings that fade
-     * out exponentially, like the shadow of ReGlass (exp(-distance / expand)).
-     */
-    static void shadow(Sink s, int x, int y, int w, int h, int r, int spread, float strength, int rgb) {
-        shadow(s, x, y, w, h, r, spread, strength, rgb, false);
-    }
-
-    /**
-     * With cheap = true the shadow is drawn without any anti-aliasing on a coarser grid (up to 4x4 px):
-     * a soft, low-opacity shadow hides the steps, and it needs far fewer rectangles.
-     */
-    static void shadow(Sink s, int x, int y, int w, int h, int r, int spread, float strength, int rgb, boolean cheap) {
-        if (spread <= 0 || strength <= 0f) {
-            return;
-        }
-        final int steps = 5;
-        final int d = Math.max(1, Math.round(spread / (float) steps));
-
-        // A soft, translucent shadow does not need single-pixel precision: wide shadows are drawn on a
-        // grid of 2x2 (or 3x3 for very wide ones) physical pixels (the band edges move by at most one pixel), which cuts the number
-        // of rectangles. The shadow is the most expensive thing in the menu. The inner edge is snapped
-        // inward, so it always stays hidden under the shape.
-        final int q = (cheap && d >= 4) ? Math.max(2, Math.min(4, d / 3)) : (d >= 8 ? 3 : (d >= 4 ? 2 : 1));
-        final int mode = (cheap && d >= 4) ? HARD : 0;
-        int bx = x;
-        int by = y;
-        int bw = w;
-        int bh = h;
-        int br = r;
-        Sink out = s;
-        if (q > 1) {
-            int x0 = Math.floorDiv(x + q - 1, q);
-            int y0 = Math.floorDiv(y + q - 1, q);
-            int x1 = Math.floorDiv(x + w, q);
-            int y1 = Math.floorDiv(y + h, q);
-            if (x1 <= x0 || y1 <= y0) {
-                return;
-            }
-            bx = x0;
-            by = y0;
-            bw = x1 - x0;
-            bh = y1 - y0;
-            br = Math.round(r / (float) q);
-            out = (ax, ay, cx, cy, c) -> s.fill(ax * q, ay * q, cx * q, cy * q, c);
-        }
-
-        int prev = 0; // inner edge of the band, in grid units
-        for (int k = 0; k < steps; k++) {
-            int e = Math.round((k + 1) * d / (float) q);
-            int thick = e - prev;
-            prev = e;
-            float a = strength * (float) Math.exp(-(k + 0.5f) * d / (0.5f * spread));
-            int c = scaleAlpha((255 << 24) | (rgb & 0x00FFFFFF), a);
-            if ((c >>> 24) == 0 || thick <= 0) {
-                continue;
-            }
-            ring(out, bx - e, by - e, bw + 2 * e, bh + 2 * e, br + e, thick, c, null, mode);
-        }
-    }
-
-    /**
      * One straight side of a ring: `full` solid rows plus one row with the fractional alpha.
      * Horizontal sides (side 0/1) grow along y, vertical sides (2/3) along x.
      */

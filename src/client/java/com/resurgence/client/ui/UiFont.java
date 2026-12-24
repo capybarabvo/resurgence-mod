@@ -29,7 +29,7 @@ public final class UiFont {
             Style.EMPTY.withFont(new FontDescription.Resource(ResurgenceClient.id("ui_bold"))).withBold(false);
 
     public static boolean enabled() {
-        return Config.get().smoothFont;
+        return Config.get().smoothFont && !Theme.now().square();
     }
 
     /** Same text, drawn with the smooth font (bold and colors of the original are kept). */

@@ -5,22 +5,58 @@ package com.resurgence.client.mixin;
  * the author's permission (the Minecraft 1.21.11 version).
  */
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.resurgence.client.Config;
+import com.resurgence.client.glass.Glass;
+import com.resurgence.client.modules.MotionBlur;
+import com.resurgence.client.sky.Sky;
 import com.resurgence.client.zoom.Zoom;
 import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.entity.ClientAvatarState;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
     @Shadow
     protected abstract float getFov(Camera camera, float partialTick, boolean useFovSetting);
+
+    /** Motion Blur: the blurs that mix whole frames, before the HUD is drawn. */
+    @Inject(method = "renderLevel", at = @At("TAIL"))
+    private void resurgence$motionBlur(DeltaTracker delta, CallbackInfo ci) {
+        MotionBlur.afterHand();
+    }
+
+    /** Glass on a screen that draws its own background: see {@link Glass#lookAtGui}. */
+    @Inject(method = "processBlurEffect", at = @At("HEAD"), cancellable = true)
+    private void resurgence$glassInsteadOfBlur(CallbackInfo ci) {
+        if (Glass.insteadOfBlur()) {
+            ci.cancel();
+        }
+    }
+
+    /** Visuals: a boss hides the sky behind its fog, but not a custom one. The fog over the land stays. */
+    @ModifyExpressionValue(method = "renderLevel",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/BossHealthOverlay;shouldCreateWorldFog()Z"))
+    private boolean resurgence$skyBehindBoss(boolean fog) {
+        return fog && !Sky.active();
+    }
+
+    /** No Night Vision (from BactroMod, LGPL-3.0): the effect does not brighten the world or its fog. */
+    @Inject(method = "getNightVisionScale", at = @At("HEAD"), cancellable = true)
+    private static void resurgence$noNightVision(LivingEntity entity, float partialTick, CallbackInfoReturnable<Float> cir) {
+        if (Config.get().nightVisionEnabled) {
+            cir.setReturnValue(0f);
+        }
+    }
 
     /** The zoom: the field of view is divided. */
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true, require = 0)

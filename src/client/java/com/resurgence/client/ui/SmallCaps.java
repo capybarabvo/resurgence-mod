@@ -35,7 +35,7 @@ public final class SmallCaps {
      * is shown; layout code keeps using of() so every width (and button position) stays the same.
      */
     public static String display(String s) {
-        return UiFont.enabled() ? s : of(s);
+        return UiFont.enabled() || Theme.now().square() ? s : of(s);
     }
 
     private static String convert(String s) {

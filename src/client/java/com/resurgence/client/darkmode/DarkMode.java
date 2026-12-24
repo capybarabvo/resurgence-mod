@@ -7,6 +7,8 @@ package com.resurgence.client.darkmode;
 
 import com.resurgence.ResurgenceClient;
 import com.resurgence.client.Config;
+import com.resurgence.client.glass.GameGlass;
+import com.resurgence.client.styles.StylePack;
 import net.minecraft.resources.Identifier;
 
 import java.io.BufferedReader;
@@ -79,16 +81,19 @@ public final class DarkMode {
             return normal;
         }
         Identifier dark = TEXTURES.get(normal);
-        return dark != null ? dark : normal;
+        return dark != null && !StylePack.hasTexture(normal) ? dark : normal;
     }
 
     /** The dark sprite for this one, or null if the module is off or there is none. */
     public static Identifier sprite(Identifier normal) {
-        return enabled() ? SPRITES.get(normal) : null;
+        return (enabled() || GameGlass.wantsDarkSprite(normal)) && !StylePack.hasSprite(normal) ? SPRITES.get(normal) : null;
     }
 
     /** Recolours the dark grey of labels and leaves every other colour (and the alpha) alone. */
     public static int textColor(int argb) {
+        if (GameGlass.onGlass()) {
+            return GameGlass.label(argb);
+        }
         return enabled() && (argb & 0xFFFFFF) == LABEL_RGB ? (argb & 0xFF000000) | DARK_LABEL_RGB : argb;
     }
 

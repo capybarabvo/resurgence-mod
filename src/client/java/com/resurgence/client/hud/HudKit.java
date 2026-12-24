@@ -1,6 +1,8 @@
 package com.resurgence.client.hud;
 
 import com.resurgence.client.Config;
+import com.resurgence.client.glass.Glass;
+import com.resurgence.client.glass.Material;
 import com.resurgence.client.ui.Draw;
 import com.resurgence.client.ui.HudEditScreen;
 import com.resurgence.client.ui.Theme;
@@ -29,10 +31,14 @@ final class HudKit {
 
     /** Starts drawing in the module's own coordinates: (0,0) is its top left corner. */
     static void push(GuiGraphics g, int x, int y, int percent) {
+        push(g, x, y, percent / 100f);
+    }
+
+    static void push(GuiGraphics g, int x, int y, float scale) {
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate((float) x, (float) y);
-        pose.scale(percent / 100f, percent / 100f);
+        pose.scale(scale, scale);
     }
 
     static void pop(GuiGraphics g) {
@@ -50,12 +56,25 @@ final class HudKit {
         }
         Theme t = Theme.byId(Config.get().theme);
         int alpha = opacity * 255 / 100;
-        Draw.roundRect(g, x, y, w, h, 5, (alpha << 24) | (t.glass() ? 0x121822 : 0x0E1014));
-        if (!t.glass()) {
-            Draw.roundOutline(g, x, y, w, h, 5, fade(t.cardBorder(), opacity));
-        } else if (Draw.quality() > 0) {
-            Draw.gradient(g, x + 5, y + 1, x + w - 5, y + Math.min(10, h - 1), fade(0x26FFFFFF, opacity), 0x00FFFFFF);
-            Draw.rim(g, x, y, w, h, 5, fade(t.panelBorder(), opacity), 0.9f);
+        if (glass()) {
+            Glass.draw(g, x, y, w, h, 6, t.glassLook().world(), Math.min(1f, 0.4f + opacity / 100f));
+            return;
+        }
+        Draw.roundRect(g, x, y, w, h, 5, (alpha << 24) | 0x0E1014);
+        Draw.roundOutline(g, x, y, w, h, 5, fade(t.glass() ? Theme.DEFAULT.cardBorder() : t.cardBorder(), opacity));
+    }
+
+    private static boolean glass() {
+        return Config.get().glassHuds && Theme.byId(Config.get().theme).glass();
+    }
+
+    /** The box behind a small HUD: its own color, or glass with that color in it. */
+    static void box(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
+        if (glass()) {
+            Material m = Theme.byId(Config.get().theme).glassLook().world();
+            Glass.draw(g, x, y, w, h, r + 2, m.withTint(color == Hud.BG ? m.tint() : color), 1f);
+        } else {
+            Draw.roundRect(g, x, y, w, h, r, color);
         }
     }
 

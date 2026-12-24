@@ -6,13 +6,16 @@ package com.resurgence.client.mixin;
  */
 
 import com.resurgence.client.Config;
+import com.resurgence.client.hud.Hud;
 import com.resurgence.client.zoom.Zoom;
 import com.resurgence.client.zoom.ZoomOptions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.player.LocalPlayer;
+import org.lwjgl.glfw.GLFW;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,6 +26,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(MouseHandler.class)
 public abstract class MouseHandlerMixin {
+    /** CPS counter: clicks in menus do not count, so this looks at the screen before the click changes it. */
+    @Inject(method = "onButton", at = @At("HEAD"), require = 0)
+    private void resurgence$countClick(long window, MouseButtonInfo button, int action, CallbackInfo ci) {
+        if (action == GLFW.GLFW_PRESS && Minecraft.getInstance().screen == null) {
+            Hud.onClick(button.button());
+        }
+    }
+
     /** Scroll zoom: while zooming the wheel changes the zoom instead of the hotbar. */
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true, require = 0)
     private void resurgence$scrollZoom(long window, double xOffset, double yOffset, CallbackInfo ci) {
