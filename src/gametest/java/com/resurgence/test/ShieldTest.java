@@ -248,6 +248,8 @@ final class ShieldTest {
             Config.get().shieldImageSource = source;
             change.accept(Config.get());
         });
+        context.waitTicks(2);
+        context.waitFor(mc -> !ShieldImage.status(false).startsWith("Loading"), 1200); // a download takes longer on a busy computer
         for (int i = 0; i < 10; i++) { // drawn at least once, so that it is unpacked, however fast the ticks go
             context.waitTicks(2);
             context.runOnClient(mc -> sleep(40));
