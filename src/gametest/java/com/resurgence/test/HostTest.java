@@ -130,14 +130,14 @@ final class HostTest {
             link.e4mc.E4mcClient.session = relay;
             Hosting.named("warm-fox.de.e4mc.link");
             String line = "Local game hosted on domain [warm-fox.de.e4mc.link]";
-            boolean before = StreamerMode.replace(line).equals(line);
+            boolean plain = StreamerMode.replace(line).equals(line);
             Config.get().streamerEnabled = true;
             StreamerMode.refresh();
             boolean hidden = !StreamerMode.replace(line).contains("warm-fox");
             Config.get().streamerEnabled = false;
             StreamerMode.refresh();
             link.e4mc.E4mcClient.session = null;
-            return before && hidden;
+            return plain && hidden;
         }));
         context.setScreen(() -> new ShareToLanScreen(null));
         context.waitTicks(3);
