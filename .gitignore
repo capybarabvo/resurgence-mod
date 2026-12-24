@@ -40,3 +40,6 @@ credentials/
 
 # Minecraft local development files
 /run/
+
+# Output of the VS Code Java extension
+/bin/
