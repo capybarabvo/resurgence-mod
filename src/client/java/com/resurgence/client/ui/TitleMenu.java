@@ -3,36 +3,47 @@ package com.resurgence.client.ui;
 import com.resurgence.ResurgenceClient;
 import com.resurgence.client.Config;
 import com.resurgence.client.account.Accounts;
+import com.resurgence.client.cosmetics.Looks;
 import com.resurgence.client.media.MediaSource;
 import com.resurgence.client.media.MediaTexture;
 import com.resurgence.client.mixin.TitleScreenAccessor;
+import com.resurgence.client.modules.StreamerMode;
 import com.resurgence.client.sky.Sky;
 import com.resurgence.client.sky.SkyPreset;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.LogoRenderer;
+import net.minecraft.client.gui.components.PlainTextButton;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.components.PlayerSkinWidget;
 import net.minecraft.client.gui.components.SplashRenderer;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.entity.player.PlayerSkin;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * The main screen: the one of the game, with the logo, the splash texts and the background of this client and two
- * small buttons more. The game draws and places everything itself, so what other mods add to it (Mod Menu) is here too.
+ * The main screen: the name, one column of buttons, the player at the right, the account in the corner. The buttons are
+ * still the ones of the game and of other mods (Mod Menu): they are only moved and drawn in another way.
  */
 public final class TitleMenu extends TitleScreen {
     /** Escapes, so the encoding of this file never matters. */
@@ -44,12 +55,21 @@ public final class TitleMenu extends TitleScreen {
             "TheLast1Standing");
 
     public static final String PICTURE = "picture";
+    public static final String WAVES = "waves";
+
+    private static final int ROW_W = 160, ROW_H = 18, STEP = 21, GAP = 7;
+    private static final int NAME_W = 192, NAME_H = 30;
+    /** Top of the name. */
+    private static int nameY;
 
     private static final MediaTexture picture = new MediaTexture("title", true);
     private static int lastSplash = -1;
 
+    private final Set<AbstractWidget> rows = new HashSet<>();
+    private final Set<AbstractWidget> tiles = new HashSet<>();
     private Button menu;
     private Button account;
+    private PlayerSkinWidget player;
     private boolean arranged;
 
     private TitleMenu(boolean fading) {
@@ -66,16 +86,24 @@ public final class TitleMenu extends TitleScreen {
 
     private static final class Logo extends LogoRenderer {
         private static final Identifier NAME = ResurgenceClient.id("textures/gui/title/resurgence.png");
+        /** Where the second half of the name begins, in the picture of 256 x 40 (see tools/MakeLogo). */
+        private static final int HALF = 125;
 
         Logo() {
             super(false);
         }
 
-        /** The name in the font of the menu, where the game has its own logo. */
+        /** The name, its second half in the chosen color. */
         @Override
         public void renderLogo(GuiGraphics g, int width, float alpha, int y) {
-            int color = ARGB.white(keepLogoThroughFade() ? 1f : alpha);
-            g.blit(RenderPipelines.GUI_TEXTURED, NAME, width / 2 - 128, y, 0f, 0f, 256, 64, 256, 64, color);
+            float a = keepLogoThroughFade() ? 1f : alpha;
+            var pose = g.pose();
+            pose.pushMatrix();
+            pose.translate((width - NAME_W) / 2f, nameY);
+            pose.scale(NAME_W / 256f, NAME_W / 256f);
+            g.blit(RenderPipelines.GUI_TEXTURED, NAME, 0, 0, 0f, 0f, HALF, 40, 256, 40, ARGB.white(a));
+            g.blit(RenderPipelines.GUI_TEXTURED, NAME, HALF, 0, HALF, 0f, 256 - HALF, 40, 256, 40, ARGB.color(a, Config.get().titleColor));
+            pose.popMatrix();
         }
     }
 
@@ -87,36 +115,18 @@ public final class TitleMenu extends TitleScreen {
         return new Splash(SPLASHES.get(next));
     }
 
-    /** Drawn like the ones of the game, but a long one in two lines: in one it would be too small to read. */
+    /** One straight line below the name: across it, as in the game, it would cover the letters. */
     public static final class Splash extends SplashRenderer {
-        private static final int LONG = 170;
         private final String text;
 
         public Splash(String text) {
-            super(Component.literal(text).withColor(0xFFFF00));
+            super(Component.literal(text));
             this.text = text;
         }
 
         @Override
         public void render(GuiGraphics g, int width, Font font, float alpha) {
-            int middle = text.length() / 2, before = text.lastIndexOf(' ', middle), after = text.indexOf(' ', middle);
-            int cut = before < 0 || after >= 0 && after - middle < middle - before ? after : before;
-            if (cut < 0 || font.width(text) <= LONG) {
-                super.render(g, width, font, alpha);
-                return;
-            }
-            String first = text.substring(0, cut), second = text.substring(cut + 1);
-            float beat = 1.8f - Math.abs((float) Math.sin(System.currentTimeMillis() % 1000L / 1000f * Math.PI * 2) * 0.1f);
-            float scale = beat * 100f / (Math.max(font.width(first), font.width(second)) + 32);
-            var pose = g.pose();
-            pose.pushMatrix();
-            pose.translate(width / 2f + 123f, 69f);
-            pose.rotate((float) Math.toRadians(-20));
-            pose.scale(scale, scale);
-            int color = ARGB.color(alpha, 0xFFFF00);
-            g.drawCenteredString(font, first, 0, -13, color);
-            g.drawCenteredString(font, second, 0, -3, color);
-            pose.popMatrix();
+            Draw.string(g, font, text, (width - Draw.width(font, text)) / 2, nameY + NAME_H + 2, ARGB.color(alpha * 0.7f, 0xFFFFFF));
         }
     }
 
@@ -129,63 +139,118 @@ public final class TitleMenu extends TitleScreen {
             title.resurgence$splash(splash());
         }
         super.init();
+        // The small pictures of Realms news stand where the game has its Realms button, which is somewhere else here.
+        title.resurgence$realms(null);
         arranged = false;
-        menu = addRenderableWidget(new Small("Resurgence menu", () -> minecraft.setScreen(MenuScreen.over(this))) {
-            @Override
-            void picture(GuiGraphics g, int x, int y, float alpha) {
-                Draw.icon(g, x + 4.5f, y + 4.5f, ARGB.white(alpha), Draw.PALETTE);
-            }
-        });
-        account = addRenderableWidget(new Small("Accounts", () -> minecraft.setScreen(MenuScreen.accounts(this))) {
-            @Override
-            void picture(GuiGraphics g, int x, int y, float alpha) {
-                User u = Minecraft.getInstance().getUser();
-                PlayerFaceRenderer.draw(g, Accounts.skin(u.getProfileId(), u.getName()), x + 4, y + 4, 12, ARGB.white(alpha));
-            }
-        });
-        account.setTooltip(Tooltip.create(Component.literal("Accounts: " + minecraft.getUser().getName())));
+        rows.clear();
+        tiles.clear();
+        menu = addRenderableWidget(Button.builder(Component.literal("Resurgence"), b -> minecraft.setScreen(MenuScreen.over(this))).build());
+        account = addRenderableWidget(new AccountButton(() -> minecraft.setScreen(MenuScreen.accounts(this))));
+        player = null;
+        int free = (width - ROW_W) / 2, w = Math.min(free - 16, height / 2);
+        if (Config.get().titlePlayer && w >= 50) {
+            player = addRenderableWidget(new PlayerSkinWidget(w, Math.min(height * 3 / 4, w * 2), minecraft.getEntityModels(), TitleMenu::skin));
+            player.setPosition(width - free / 2 - w / 2, (height - player.getHeight()) / 2 + 8);
+        }
     }
 
-    /** Next to the first two buttons, once other mods have moved them: at the first picture. */
+    private static PlayerSkin skin() {
+        User u = Minecraft.getInstance().getUser();
+        return StreamerMode.hideSkins() ? DefaultPlayerSkin.get(u.getProfileId())
+                : Looks.skin(u.getProfileId(), Accounts.skin(u.getProfileId(), u.getName()));
+    }
+
+    private static boolean named(AbstractWidget w, String key) {
+        return w.getMessage().getContents() instanceof TranslatableContents t && t.getKey().equals(key);
+    }
+
+    /** At the first picture, once other mods have added their buttons: wide ones in the column, small ones in the corner. */
     private void arrange() {
         arranged = true;
-        int first = height / 4 + 48, second = first + 24;
+        account.setPosition(width - account.getWidth() - 6, 6); // Mod Menu moves everything a little
+        List<AbstractWidget> column = new ArrayList<>();
+        int small = 0;
         for (GuiEventListener e : children()) {
-            if (e instanceof AbstractWidget w && w.getMessage().getContents() instanceof TranslatableContents t) {
-                switch (t.getKey()) {
-                    case "menu.singleplayer" -> first = w.getY();
-                    case "menu.multiplayer" -> second = w.getY();
-                    default -> { }
-                }
+            if (!(e instanceof AbstractButton b) || !b.visible || b == account || b == menu || b instanceof PlainTextButton) {
+                continue;
+            }
+            if (b.getWidth() >= 60) {
+                column.add(b);
+            } else if (b.getWidth() <= 24) {
+                b.setPosition(6 + small++ * 23, height - 34);
+                tiles.add(b);
             }
         }
-        beside(menu, first);
-        beside(account, second);
-    }
+        column.sort(Comparator.<AbstractWidget>comparingInt(AbstractWidget::getY).thenComparingInt(AbstractWidget::getX));
+        int options = 0;
+        while (options < column.size() && !named(column.get(options), "menu.options")) {
+            options++;
+        }
+        column.add(Math.min(options + 1, column.size()), menu);
+        rows.addAll(column);
 
-    private void beside(Button b, int y) {
-        int x = width / 2 - 124;
-        b.setPosition(x, y);
-        while (x > 24 && children().stream().anyMatch(e -> e != b && e instanceof AbstractWidget w && w.visible
-                && w.getX() < b.getRight() && b.getX() < w.getRight() && w.getY() < b.getBottom() && b.getY() < w.getBottom())) {
-            x -= 24;
-            b.setPosition(x, y);
+        int above = NAME_H + 20, bottom = 14;
+        int step = Math.min(STEP, (height - above - bottom - GAP - 4) / column.size());
+        int high = Math.min(ROW_H, step - 1);
+        nameY = Math.max(4, (height - above - GAP - step * column.size()) / 2 - 4);
+        int y = nameY + above;
+        for (int i = 0; i < column.size(); i++) {
+            y += i == options ? GAP : 0;
+            column.get(i).setRectangle(ROW_W, high, (width - ROW_W) / 2, y);
+            y += step;
         }
     }
 
-    /** A button of the game with a picture instead of a name. */
-    private abstract static class Small extends Button {
-        Small(String name, Runnable run) {
-            super(0, 0, 20, 20, Component.literal(name), b -> run.run(), DEFAULT_NARRATION);
-            setTooltip(Tooltip.create(Component.literal(name)));
-        }
+    // ------------------------------------------------------------------ how they look
 
-        abstract void picture(GuiGraphics g, int x, int y, float alpha);
+    private static void plate(GuiGraphics g, AbstractWidget b, float alpha) {
+        boolean on = b.active && b.isHoveredOrFocused();
+        int x = b.getX(), y = b.getY(), w = b.getWidth(), h = b.getHeight(), color = Config.get().titleColor;
+        Draw.roundRect(g, x, y, w, h, 4, ARGB.color(alpha * 0.72f, 0x10151E));
+        if (on) {
+            Draw.roundRect(g, x, y, w, h, 4, ARGB.color(alpha * 0.22f, color));
+        }
+        Draw.roundOutline(g, x, y, w, h, 4, on ? ARGB.color(alpha * 0.9f, color) : ARGB.color(alpha * 0.16f, 0xFFFFFF));
+    }
+
+    /** Draws a button of the column. False: it is none. */
+    public static boolean row(AbstractButton b, GuiGraphics g) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.screen instanceof TitleMenu t) || !t.rows.contains(b)) {
+            return false;
+        }
+        float alpha = b.getAlpha();
+        plate(g, b, alpha);
+        String text = Draw.fit(mc.font, b.getMessage().getString(), b.getWidth() - 10);
+        Draw.string(g, mc.font, text, b.getX() + (b.getWidth() - Draw.width(mc.font, text)) / 2, b.getY() + (b.getHeight() - 8) / 2,
+                ARGB.color(alpha * (b.active ? 1f : 0.4f), 0xFFFFFF));
+        return true;
+    }
+
+    /** Draws what is behind the picture of a small button. False: it is none of this screen. */
+    public static boolean tile(AbstractButton b, GuiGraphics g) {
+        if (!(Minecraft.getInstance().screen instanceof TitleMenu t) || !t.tiles.contains(b)) {
+            return false;
+        }
+        plate(g, b, b.getAlpha());
+        return true;
+    }
+
+    /** The face and the name of the account that is in use. */
+    private static final class AccountButton extends Button {
+        AccountButton(Runnable run) {
+            super(0, 0, 0, ROW_H, Component.literal("Accounts"), b -> run.run(), DEFAULT_NARRATION);
+            Minecraft mc = Minecraft.getInstance();
+            setWidth(Draw.width(mc.font, mc.getUser().getName()) + 26);
+            setTooltip(Tooltip.create(getMessage()));
+        }
 
         @Override
         protected void renderContents(GuiGraphics g, int mx, int my, float partial) {
-            renderDefaultSprite(g);
-            picture(g, getX(), getY(), alpha);
+            plate(g, this, alpha);
+            PlayerFaceRenderer.draw(g, skin(), getX() + 4, getY() + 3, 12, ARGB.white(alpha));
+            Minecraft mc = Minecraft.getInstance();
+            Draw.string(g, mc.font, mc.getUser().getName(), getX() + 20, getY() + 5, ARGB.white(alpha));
         }
     }
 
@@ -206,11 +271,11 @@ public final class TitleMenu extends TitleScreen {
         picture.open(wanted ? c.titlePicture : "");
     }
 
-    /** Chooses a file or link; nothing brings the panorama back. */
+    /** Chooses a file or link; nothing brings the waves back. */
     public static void choose(String text) {
         Config c = Config.get();
         c.titlePicture = MediaSource.clean(text);
-        c.titleBackground = c.titlePicture.isEmpty() ? "panorama" : PICTURE;
+        c.titleBackground = c.titlePicture.isEmpty() ? WAVES : PICTURE;
         Config.save();
     }
 
@@ -227,7 +292,10 @@ public final class TitleMenu extends TitleScreen {
             return false;
         }
         SkyPreset sky = SkyPreset.byId(c.titleBackground);
-        if (sky != null) {
+        if (c.titleBackground.equals(WAVES)) {
+            g.fillGradient(0, 0, width, height, 0xFF0B0E14, 0xFF07090D);
+            TitleWaves.draw(g, width, height, c.titleColor, c.titleSparks);
+        } else if (sky != null) {
             g.fill(0, 0, width, height, 0xFF05070C);
             Sky.preview(g, sky, 0, 0, width, height, 1f);
         } else if (c.titleBackground.equals(PICTURE) && !c.titlePicture.isEmpty() && !picture.failed()) {

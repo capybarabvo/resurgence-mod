@@ -157,6 +157,7 @@ final class ModesTest {
         context.waitTicks(15);
         context.takeScreenshot("title-default");
         buttons();
+        column();
         String first = splash();
         context.setScreen(TitleScreen::new);
         context.waitTicks(2);
@@ -189,6 +190,15 @@ final class ModesTest {
         expect("back to the one of the game", context.computeOnClient(mc -> mc.screen.getClass() == TitleScreen.class));
     }
 
+    /** One column in the middle, whoever added the button; yours comes after the options. */
+    private void column() {
+        List<String> names = context.computeOnClient(mc -> mc.screen.children().stream().filter(e -> e instanceof AbstractWidget w && w.getWidth() == 160
+                && Math.abs(w.getX() * 2 + 160 - mc.screen.width) <= 1).map(e -> (AbstractWidget) e)
+                .sorted(java.util.Comparator.comparingInt(AbstractWidget::getY)).map(w -> w.getMessage().getString()).toList());
+        expect("the column: " + names, names.size() >= 5 && names.getFirst().equals("Singleplayer") && names.getLast().equals("Quit Game")
+                && names.indexOf("Resurgence") == names.indexOf("Options...") + 1);
+    }
+
     private static <T> T reflect(Callable<T> work) {
         try {
             return work.call();
@@ -217,6 +227,18 @@ final class ModesTest {
 
     private void backgrounds() {
         try {
+            set(c -> {
+                c.titleColor = 0xFFFF7A3C;
+                c.titleSparks = c.titlePlayer = false;
+            });
+            context.setScreen(TitleScreen::new);
+            context.waitTicks(5);
+            context.takeScreenshot("title-own");
+            expect("without the character", context.computeOnClient(mc -> mc.screen.children().stream()
+                    .noneMatch(e -> e instanceof net.minecraft.client.gui.components.PlayerSkinWidget)));
+            set(c -> c.titleBackground = "minecraft");
+            context.waitTicks(3);
+            context.takeScreenshot("title-panorama");
             set(c -> c.titleBackground = "aurora");
             context.waitTicks(5);
             context.takeScreenshot("title-aurora");

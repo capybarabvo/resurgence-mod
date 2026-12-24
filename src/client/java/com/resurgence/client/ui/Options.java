@@ -370,16 +370,19 @@ final class Options {
         Config.save();
     }
 
-    private static final String[] TITLE_SKIES = Stream.concat(Stream.concat(Stream.of("Minecraft"), Arrays.stream(SkyPreset.values()).map(p -> p.label)),
+    private static final String[] TITLE_SKIES = Stream.concat(Stream.concat(Stream.of("Waves", "Minecraft"), Arrays.stream(SkyPreset.values()).map(p -> p.label)),
             Stream.of("Your picture")).toArray(String[]::new);
 
     static void title(List<Entry> l, Config c) {
         String s = "Main screen";
-        l.add(Entry.toggle(s, "Main screen of Resurgence", "Logo, splash texts and background. Off = the one of the game", () -> c.titleResurgence, v -> c.titleResurgence = v));
-        l.add(Entry.cycle(s, "Background", "The panorama of the game, a moving sky or your own", TITLE_SKIES, () -> {
+        l.add(Entry.toggle(s, "Main screen of Resurgence", "Its own look and background. Off = the one of the game", () -> c.titleResurgence, v -> c.titleResurgence = v));
+        l.add(Entry.cycle(s, "Background", "Waves, the panorama of the game, a moving sky or your own", TITLE_SKIES, () -> {
             SkyPreset p = SkyPreset.byId(c.titleBackground);
-            return p != null ? p.ordinal() + 1 : c.titleBackground.equals(TitleMenu.PICTURE) ? TITLE_SKIES.length - 1 : 0;
-        }, v -> c.titleBackground = v == 0 ? "panorama" : v == TITLE_SKIES.length - 1 ? TitleMenu.PICTURE : SkyPreset.values()[v - 1].id()));
+            return p != null ? p.ordinal() + 2 : c.titleBackground.equals(TitleMenu.PICTURE) ? TITLE_SKIES.length - 1 : c.titleBackground.equals(TitleMenu.WAVES) ? 0 : 1;
+        }, v -> c.titleBackground = v == 0 ? TitleMenu.WAVES : v == 1 ? "minecraft" : v == TITLE_SKIES.length - 1 ? TitleMenu.PICTURE : SkyPreset.values()[v - 2].id()));
+        l.add(Entry.color(s, "Color", "The name, the waves and the button under the mouse", () -> c.titleColor, v -> c.titleColor = v, 0xFF6FB1FF));
+        l.add(Entry.toggle(s, "Sparks", "Small lights that rise over the waves", () -> c.titleSparks, v -> c.titleSparks = v));
+        l.add(Entry.toggle(s, "Your character", "With your skin; drag it to turn it", () -> c.titlePlayer, v -> c.titlePlayer = v));
         l.add(Entry.stepper(s, "Darker (%)", () -> c.titleDim, v -> c.titleDim = v, 0, 90, 10));
         l.add(Entry.action(s, "Your picture", TitleMenu::status, "Choose", () -> FilePicker.open("Background of the main screen", TitleMenu::choose)));
         l.add(Entry.action(s, "Link or path", () -> "Copy it, then paste it here: PNG, JPG, GIF, MP4", "Paste",

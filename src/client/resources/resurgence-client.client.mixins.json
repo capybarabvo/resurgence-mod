@@ -4,6 +4,7 @@
   "package": "com.resurgence.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "AbstractButtonMixin",
     "AbstractClientPlayerMixin",
     "AbstractContainerScreenMixin",
     "AvatarRendererMixin",

@@ -239,8 +239,12 @@ public final class Config {
     // Main screen
     /** The logo, splash texts and background of this client. Off: the main screen of the game, untouched. */
     public boolean titleResurgence = false;
-    /** "panorama" (the one of the game), the id of a SkyPreset, or "picture". */
-    public String titleBackground = "panorama";
+    /** "waves", "minecraft" (the panorama of the game), the id of a SkyPreset, or "picture". */
+    public String titleBackground = "waves";
+    /** Of the waves, the sparks, half of the name and the button under the mouse. */
+    public int titleColor = 0xFF6FB1FF;
+    public boolean titleSparks = true;
+    public boolean titlePlayer = true;
     /** File or link of the picture, GIF or video. */
     public String titlePicture = "";
     /** How much darker the background is, in percent. */
@@ -942,7 +946,7 @@ public final class Config {
         instance.deathWho = range(instance.deathWho, 0, com.resurgence.client.world.DeathEffects.WHO.length - 1);
         instance.deathBody = range(instance.deathBody, 0, com.resurgence.client.world.DeathEffects.BODIES.length - 1);
         instance.deathAmount = range(instance.deathAmount, 25, 300);
-        if (instance.titleBackground == null) instance.titleBackground = "panorama";
+        if (instance.titleBackground == null || instance.titleBackground.equals("panorama")) instance.titleBackground = "waves"; // the standard before there were waves
         if (instance.titlePicture == null) instance.titlePicture = "";
         instance.titleDim = range(instance.titleDim, 0, 90);
         instance.glassFrost = range(instance.glassFrost, 0, 200);

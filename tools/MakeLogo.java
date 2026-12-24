@@ -20,24 +20,27 @@ import java.util.Map;
 /**
  * Draws the logo of the main screen: java tools/MakeLogo.java src/main/resources/assets/resurgence-client/font/inter_bold.ttf (from the project folder).
  * The font of the menu, with a soft shadow so it can be read on any background. The game's own text would be blurred
- * at this size, so it is a picture: 1024 x 256 for 256 x 64 GUI pixels.
+ * at this size, so it is a picture: 1024 x 160 for 256 x 40 GUI pixels.
+ * White, because the game colors the second half: the number it prints is Logo.HALF in TitleMenu.
  */
 public class MakeLogo {
     static final String OUT = "src/client/resources/assets/resurgence-client/textures/gui/title/resurgence.png";
-    static final int W = 1024, H = 256, WIDE = 960, TOP = 18;
+    static final int W = 1024, H = 160, WIDE = 976, TOP = 22;
 
     public static void main(String[] args) throws Exception {
         Font font = Font.createFont(Font.TRUETYPE_FONT, new File(args[0])).deriveFont(200f)
-                .deriveFont(Map.of(TextAttribute.TRACKING, -0.02, TextAttribute.KERNING, TextAttribute.KERNING_ON));
+                .deriveFont(Map.of(TextAttribute.TRACKING, 0.12, TextAttribute.KERNING, TextAttribute.KERNING_ON));
         BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = smooth(img);
-        Shape text = new java.awt.font.TextLayout("Resurgence", font, g.getFontRenderContext()).getOutline(null);
+        Shape text = new java.awt.font.TextLayout("RESURGENCE", font, g.getFontRenderContext()).getOutline(null);
         Rectangle2D b = text.getBounds2D();
         double scale = WIDE / b.getWidth();
         AffineTransform at = AffineTransform.getTranslateInstance((W - WIDE) / 2.0, TOP);
         at.scale(scale, scale);
         at.translate(-b.getX(), -b.getY());
         text = at.createTransformedShape(text);
+        double first = new java.awt.font.TextLayout("RESUR", font, g.getFontRenderContext()).getAdvance() - 0.06 * font.getSize2D();
+        System.out.println(Math.round((at.getTranslateX() + first * scale) / 4));
 
         BufferedImage shadow = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
         Graphics2D s = smooth(shadow);
@@ -47,7 +50,7 @@ public class MakeLogo {
         s.dispose();
         g.drawImage(blur(shadow, 9), 0, 0, null);
         b = text.getBounds2D();
-        g.setPaint(new GradientPaint(0, (float) b.getY(), Color.WHITE, 0, (float) b.getMaxY(), new Color(0xC9D2DE)));
+        g.setPaint(new GradientPaint(0, (float) b.getY(), Color.WHITE, 0, (float) b.getMaxY(), new Color(0xDDE3EC)));
         g.fill(text);
         g.dispose();
         ImageIO.write(img, "png", new File(OUT));
