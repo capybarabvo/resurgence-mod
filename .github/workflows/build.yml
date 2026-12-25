@@ -5,9 +5,9 @@ name: build
 on:
   push:
     # Local game data and notes can't change the result.
-    paths-ignore: ['run/**', 'perf-harness/**', '**/*.md']
+    paths-ignore: ['run/**', '**/*.md']
   pull_request:
-    paths-ignore: ['run/**', 'perf-harness/**', '**/*.md']
+    paths-ignore: ['run/**', '**/*.md']
   workflow_dispatch:
 
 permissions:

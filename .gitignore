@@ -26,10 +26,6 @@ desktop.ini
 *.swp
 *.patch
 
-# Performance harness generated output
-perf-harness/out/
-perf-harness/*.class
-
 # Local configs and secrets
 .env
 .env.*

@@ -208,7 +208,6 @@ textures/block/respawn_anchor_top.png
 textures/block/respawn_anchor_top.png.mcmeta
 textures/block/respawn_anchor_top_off.png
 =anchor_clearvision|Clear Vision
-textures/block/respawn_anchor/desktop.ini
 textures/block/respawn_anchor_bottom.png
 textures/block/respawn_anchor_side0.png
 textures/block/respawn_anchor_side1.png
@@ -635,7 +634,6 @@ textures/gui/container/creative_inventory/tab_inventory.png
 textures/gui/container/creative_inventory/tab_item_search.png
 textures/gui/container/creative_inventory/tab_items.png
 textures/gui/container/creative_inventory/tabs.png
-textures/gui/container/creative_inventory/thumbs.db
 textures/gui/container/dispenser.png
 textures/gui/container/enchanting_table.png
 textures/gui/container/furnace.png
@@ -644,7 +642,6 @@ textures/gui/container/hopper.png
 textures/gui/container/horse.png
 textures/gui/container/inventory.png
 textures/gui/container/stats_icons.png
-textures/gui/container/thumbs.db
 textures/gui/container/villager.png
 textures/gui/sprites/container/anvil/error.png
 textures/gui/sprites/container/anvil/text_field.png

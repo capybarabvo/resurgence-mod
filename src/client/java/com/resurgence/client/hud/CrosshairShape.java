@@ -6,7 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 
 /**
  * Geometry of the custom crosshair. No game classes except GuiGraphics.fill, so the shapes can be tested
- * on their own (perf-harness/driver/.../NewModules.java prints every style).
+ * on their own.
  *
  * The shape is built ONCE per setting change on a small pixel grid and stored as a few merged rectangles
  * (coordinates in real screen pixels, relative to the centre pixel). Drawing it costs only those fills:
