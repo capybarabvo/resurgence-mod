@@ -37,7 +37,7 @@ public class DarkModeTest implements FabricClientGameTest {
         LoggerFactory.getLogger("dark-mode-test").info("DARK MODE CHECKS PASSED: {} textures, {} sprites",
                 DarkMode.textures().size(), DarkMode.sprites().size());
 
-        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+        try (TestSingleplayerContext world = newWorld(context)) {
             context.waitTicks(40);
             context.runOnClient(mc -> mc.getToastManager().clear());
 
@@ -100,6 +100,19 @@ public class DarkModeTest implements FabricClientGameTest {
             ModesTest.inWorld(context, world);
         }
         ModesTest.outside(context);
+    }
+
+    /**
+     * A new world, loaded behind a small window. The server steps together with the client, and a server that is late
+     * loads no chunks at all: without a graphics card (GitHub) a big window takes longer than a tick, and the world
+     * never comes.
+     */
+    static TestSingleplayerContext newWorld(ClientGameTestContext context) {
+        int[] size = context.computeOnClient(mc -> new int[] {mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight()});
+        context.getInput().resizeWindow(320, 240);
+        TestSingleplayerContext world = context.worldBuilder().create();
+        context.getInput().resizeWindow(size[0], size[1]);
+        return world;
     }
 
     private static void openBlock(ClientGameTestContext context, TestSingleplayerContext world, String block) {

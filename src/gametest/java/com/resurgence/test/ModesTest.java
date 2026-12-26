@@ -373,7 +373,7 @@ final class ModesTest {
             context.runOnClient(mc -> mc.setScreen(null));
             context.waitForScreen(TitleScreen.class);
             // a world that is really entered with it
-            try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            try (TestSingleplayerContext world = DarkModeTest.newWorld(context)) {
                 context.waitTicks(10);
                 expect("the world knows the other name", context.computeOnClient(mc -> mc.player.getGameProfile().name().equals("Another_One")));
                 expect("not while playing", context.computeOnClient(mc -> {
