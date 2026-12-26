@@ -285,7 +285,8 @@ Styles that come from texture packs belong to the people who made those packs.
 
 -------------------------------------------------------------------
 
-Awerial's Pack Editor 1.45.7 (color styles and older texture names of the Styles tab)
+Awerial's Pack Editor 1.45.7 (color styles, older texture names, sizes, codes and
+ready-made setups of the Styles tab)
 https://awerial.awerial.workers.dev
 Copyright (c) Awerial
 

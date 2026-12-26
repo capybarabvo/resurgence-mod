@@ -24,7 +24,7 @@ public abstract class ReloadableResourceManagerMixin {
 
     @ModifyVariable(method = "createReload", at = @At("HEAD"), argsOnly = true)
     private List<PackResources> resurgence$styles(List<PackResources> packs) {
-        PackResources styles = type == PackType.CLIENT_RESOURCES ? Styles.pack() : null;
+        PackResources styles = type == PackType.CLIENT_RESOURCES ? Styles.pack(packs) : null;
         if (styles == null) {
             return packs;
         }

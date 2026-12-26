@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  * Sets of module settings with a name, made by the player: which modules are on, how they look and where they are.
- * Whatever is changed while a profile is in use belongs to it. Themes, styles, skies, cosmetics and accounts are the
+ * Whatever is changed while a profile is in use belongs to it. Themes, Dark Mode, styles, skies, cosmetics and accounts are the
  * same in all of them, and so are Streamer and Tournament Mode, which nobody wants to lose by changing a profile.
  */
 public final class Profiles {
@@ -30,7 +30,7 @@ public final class Profiles {
     static final List<String> PREFIXES = List.of("fps", "cps", "crosshair", "media", "invHud", "potionHud", "armorHud", "armorPart", "zoom",
             "reach", "scoreboard", "motionBlur", "fullbright", "nightVision", "fog", "lowFire", "lowShield", "itemScale", "overlays",
             "boatMap", "riptideShield", "gamemodeSwitcher", "windowBorder", "totem", "combo", "coords", "keys", "ping", "direction",
-            "speed", "clock", "session", "hitbox", "sideShield", "shieldStatus", "darkMode", "chatTimestamps", "hudScales", "hudShapes");
+            "speed", "clock", "session", "hitbox", "sideShield", "shieldStatus", "chatTimestamps", "hudScales", "hudShapes");
 
     static boolean covers(String field) {
         return !field.equals("crosshairPresets") && PREFIXES.stream().anyMatch(field::startsWith); // the drawings are a collection

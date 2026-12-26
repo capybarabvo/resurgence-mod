@@ -33,6 +33,7 @@ final class MenuTest {
         choices(context);
         categories(context);
         profiles(context);
+        darkMode(context);
         for (String t : List.of("default", "liquid", "liquid_dark", "block_dark")) {
             context.runOnClient(mc -> Config.get().theme = t);
             for (String p : List.of("MODS", "PROFILES", "ZOOM", "SIDE_SHIELD")) {
@@ -154,6 +155,20 @@ final class MenuTest {
         check("and its gear opens the page", "LOW_FIRE".equals(context.computeOnClient(mc -> ((MenuScreen) mc.screen).open(null))));
         open(context, "MODS");
         click(context, spot(context, "chip", "", 0));
+    }
+
+    /** The switch in the sidebar, in the smallest window too. */
+    private static void darkMode(ClientGameTestContext context) {
+        for (int[] size : new int[][] {{854, 480}, {1280, 720}}) {
+            context.getInput().resizeWindow(size[0], size[1]);
+            context.waitTicks(5);
+            open(context, "THEMES");
+            click(context, spot(context, "dark", "", 0));
+            check("Dark Mode is on", config(context, c -> c.darkModeEnabled));
+            context.takeScreenshot("menu2-dark-mode-" + size[0]);
+            click(context, spot(context, "dark", "", 0));
+            check("Dark Mode is off", config(context, c -> !c.darkModeEnabled));
+        }
     }
 
     private static void profiles(ClientGameTestContext context) {

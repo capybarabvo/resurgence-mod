@@ -14,7 +14,7 @@ class ProfilesTest {
     /** What is the same in every profile. A new setting has to be in one of the two lists. */
     private static final List<String> SHARED = List.of("theme", "smoothFont", "menuAnimation", "glass", "savedColors", "rainbowSeconds", "hudSnap",
             "hudGrid", "hudKeepKey", "sky", "cosmetic", "cape", "streamer", "tournament", "local", "death", "title",
-            "crosshairPresets", "shieldImage", "styles", "autoGg", "flashback", "self", "host");
+            "crosshairPresets", "shieldImage", "styles", "texture", "darkMode", "autoGg", "flashback", "self", "host");
 
     @Test
     void everySettingIsInOneOfTheLists() {

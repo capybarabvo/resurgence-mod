@@ -36,14 +36,14 @@ import java.util.function.IntUnaryOperator;
 public final class Styles {
     private Styles() {}
 
-    /** The id is what the config file keeps: bauloo:crystal_aqua, color:frost, pack:file/name.zip, or nothing for no style. */
+    /** The id is what the config file keeps: bauloo:crystal_aqua, color:frost, color:#rrggbb, pack:file/name.zip, or nothing for no style. */
     public record Style(String id, String name, String from) {}
 
     public static final Style NONE = new Style("", "Default", "Your packs");
 
     private static final String BUNDLED = "bauloo:";
-    private static final String COLOR = "color:";
-    private static final String PACK = "pack:";
+    static final String COLOR = "color:";
+    static final String PACK = "pack:";
     private static final String ROOT = "/resurgence-styles/";
     private static final String TEXTURES = "textures/";
 
@@ -91,8 +91,23 @@ public final class Styles {
 
     /** Something was chosen that the game does not show yet. */
     public static boolean pending() {
-        return !applied.equals(Config.get().styles);
+        return !applied.equals(wanted());
     }
+
+    /** Also what is no style but in the textures all the same. */
+    private static Map<String, String> wanted() {
+        Map<String, String> m = new TreeMap<>(Config.get().styles);
+        if (Config.get().textureStillFire) {
+            m.put(STILL_FIRE, "");
+        }
+        if (Config.get().textureStillPearls) {
+            m.put(STILL_PEARLS, "");
+        }
+        return m;
+    }
+
+    private static final String STILL_FIRE = "!fire";
+    private static final String STILL_PEARLS = "!pearl";
 
     /** Render thread. Loads the textures again if something was chosen, like the screen for resource packs does. */
     public static void apply() {
@@ -102,23 +117,49 @@ public final class Styles {
     }
 
     /** Render thread, at the start of every resource reload: all chosen styles as one pack for the top of the list, or null. */
-    public static PackResources pack() {
-        Map<String, String> now = new TreeMap<>(Config.get().styles);
+    public static PackResources pack(List<PackResources> below) {
+        Map<String, String> now = wanted();
         Map<String, byte[]> files = new HashMap<>();
-        for (StyleCategory c : StyleCategory.values()) {
-            String style = now.get(c.id());
-            if (style != null) {
+        now.forEach((id, style) -> {
+            StyleCategory c = StyleCategory.byId(id);
+            if (c != null) {
                 try {
                     files.putAll(files(c, style));
                 } catch (IOException | RuntimeException e) {
                     ResurgenceClient.LOGGER.warn("Could not load the style {} for {}", style, c.label, e);
                 }
             }
+        });
+        if (now.containsKey(STILL_FIRE)) {
+            still(StyleCategory.FIRE, files, below);
+        }
+        if (now.containsKey(STILL_PEARLS)) {
+            still(StyleCategory.PEARL, files, below);
         }
         applied = now;
         StylePack pack = new StylePack(files);
         StylePack.current = pack;
         return files.isEmpty() ? null : pack;
+    }
+
+    /** Only the first picture of an animation, without the file that makes it move. */
+    private static void still(StyleCategory c, Map<String, byte[]> files, List<PackResources> below) {
+        for (String[] names : c.files) {
+            String path = TEXTURES + names[0];
+            try {
+                byte[] png = files.get(path);
+                for (int i = below.size() - 1; png == null && i >= 0; i--) {
+                    png = read(below.get(i), path);
+                }
+                BufferedImage img = png == null ? null : image(png);
+                if (img != null && img.getHeight() > img.getWidth()) {
+                    files.put(path, png(img.getSubimage(0, 0, img.getWidth(), img.getWidth())));
+                    files.remove(path + ".mcmeta");
+                }
+            } catch (IOException | RuntimeException e) {
+                ResurgenceClient.LOGGER.warn("Could not stop the animation of {}", path, e);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ the list
@@ -153,7 +194,7 @@ public final class Styles {
             return NAMES.getOrDefault(style.substring(BUNDLED.length()), "Missing style");
         }
         if (style.startsWith(COLOR)) {
-            StyleColors.Color c = StyleColors.ALL.get(style.substring(COLOR.length()));
+            StyleColors.Color c = StyleColors.get(style.substring(COLOR.length()));
             return c == null ? "Missing style" : c.name();
         }
         if (style.startsWith(PACK)) {
@@ -186,7 +227,7 @@ public final class Styles {
             return path -> files.contains(path) ? bundledFile(id, path) : null;
         }
         if (style.startsWith(COLOR)) {
-            StyleColors.Color color = StyleColors.ALL.get(style.substring(COLOR.length()));
+            StyleColors.Color color = StyleColors.get(style.substring(COLOR.length()));
             PackResources vanilla = Minecraft.getInstance().getVanillaPackResources();
             return path -> {
                 byte[] png = color == null || names(c, path) == null ? null : read(vanilla, path);
@@ -245,7 +286,7 @@ public final class Styles {
             return bundledFiles(style.substring(BUNDLED.length()));
         }
         if (style.startsWith(COLOR)) {
-            StyleColors.Color color = StyleColors.ALL.get(style.substring(COLOR.length()));
+            StyleColors.Color color = StyleColors.get(style.substring(COLOR.length()));
             return color == null ? Map.of() : recolored(c, color.change());
         }
         if (style.startsWith(PACK)) {
@@ -296,18 +337,28 @@ public final class Styles {
         return out;
     }
 
-    private static byte[] recolor(byte[] png, IntUnaryOperator change) throws IOException {
-        try (NativeImage img = NativeImage.read(png)) { // ImageIO would brighten gray pictures
-            int[] p = img.getPixels();
-            for (int i = 0; i < p.length; i++) {
-                p[i] = change.applyAsInt(p[i]);
-            }
-            BufferedImage out = new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB);
-            out.setRGB(0, 0, img.getWidth(), img.getHeight(), p, 0, img.getWidth());
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            ImageIO.write(out, "png", bytes);
-            return bytes.toByteArray();
+    static byte[] recolor(byte[] png, IntUnaryOperator change) throws IOException {
+        BufferedImage img = image(png);
+        int[] p = img.getRGB(0, 0, img.getWidth(), img.getHeight(), null, 0, img.getWidth());
+        for (int i = 0; i < p.length; i++) {
+            p[i] = change.applyAsInt(p[i]);
         }
+        img.setRGB(0, 0, img.getWidth(), img.getHeight(), p, 0, img.getWidth());
+        return png(img);
+    }
+
+    static BufferedImage image(byte[] png) throws IOException {
+        try (NativeImage img = NativeImage.read(png)) { // ImageIO would brighten gray pictures
+            BufferedImage out = new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            out.setRGB(0, 0, img.getWidth(), img.getHeight(), img.getPixels(), 0, img.getWidth());
+            return out;
+        }
+    }
+
+    static byte[] png(BufferedImage img) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(img, "png", bytes);
+        return bytes.toByteArray();
     }
 
     /** What this pack has for the category, under today's names. Empty: nothing. */

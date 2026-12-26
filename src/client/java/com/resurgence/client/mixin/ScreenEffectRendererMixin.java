@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.ScreenEffectRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -20,6 +21,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ScreenEffectRenderer.class)
 public abstract class ScreenEffectRendererMixin {
     @Shadow private ItemStack itemActivationItem;
+    @Shadow private int itemActivationTicks;
+
+    /** Styles: no animation when a totem is used. */
+    @Inject(method = "displayItemActivation", at = @At("HEAD"), cancellable = true)
+    private void resurgence$noTotemPop(ItemStack stack, RandomSource random, CallbackInfo ci) {
+        if (Config.get().textureTotemPop == 2 && stack.has(DataComponents.DEATH_PROTECTION)) {
+            ci.cancel();
+        }
+    }
+
+    /** Styles: the animation in half the time. Not below 1: the game itself ends it. */
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void resurgence$fastTotemPop(CallbackInfo ci) {
+        if (Config.get().textureTotemPop == 1 && this.itemActivationTicks > 1 && this.itemActivationItem != null
+                && this.itemActivationItem.has(DataComponents.DEATH_PROTECTION)) {
+            this.itemActivationTicks--;
+        }
+    }
 
     /** Low Fire. */
     @Inject(method = "renderFire", at = @At(value = "INVOKE",

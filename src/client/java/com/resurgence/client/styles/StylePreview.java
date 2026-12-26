@@ -81,6 +81,7 @@ final class StylePreview {
             }
             case SHIELD -> flat(tex("entity/shield_base_nopattern.png"), 1 / 64f, 1 / 64f, 12 / 64f, 22 / 64f, 0.25f, 0.04f, 0.5f, 0.92f);
             case INVENTORY -> flat(tex("gui/container/inventory.png"), 0f, 0f, 176 / 256f, 166 / 256f, 0f, 0.03f, 1f, 0.94f);
+            case BUTTON -> flat(tex("gui/sprites/widget/button.png"), 0f, 0f, 0.2f, 1f, 0f, 0.25f, 1f, 0.5f);
             case HOTBAR -> flat(tex("gui/sprites/hud/hotbar.png"), 0f, 0f, 42 / 182f, 1f, 0f, 0.24f, 1f, 0.52f);
         }
     }

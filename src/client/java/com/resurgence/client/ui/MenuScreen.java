@@ -45,6 +45,7 @@ import com.resurgence.client.modules.ShieldStatus;
 import com.resurgence.client.sky.PackSkies;
 import com.resurgence.client.sky.Sky;
 import com.resurgence.client.sky.SkyPreset;
+import com.resurgence.client.styles.AwerialCodes;
 import com.resurgence.client.styles.StyleCategory;
 import com.resurgence.client.styles.StyleLibrary;
 import com.resurgence.client.styles.Styles;
@@ -84,11 +85,11 @@ import java.util.function.Supplier;
 
 public class MenuScreen extends Screen {
     /** MODS is the grid with all the mods; FPS and CPS are the settings pages opened from the gear. */
-    enum Page { MODS, FPS, CPS, CROSSHAIR, MEDIA, INVENTORY, POTIONS, ARMOR, ZOOM, FULLBRIGHT, DARK_MODE,
+    enum Page { MODS, FPS, CPS, CROSSHAIR, MEDIA, INVENTORY, POTIONS, ARMOR, ZOOM, FULLBRIGHT,
         REACH, SCOREBOARD, MOTION_BLUR, NIGHT_VISION, FOG, LOW_FIRE, LOW_SHIELD,
         ITEM_SCALE, OVERLAYS, BOAT_MAP, RIPTIDE_SHIELD, GAMEMODE_SWITCHER, WINDOW_BORDER,
         TOTEM_COUNTER, COMBO, COORDS, CHAT_TIMESTAMPS, KEYSTROKES, PING,
-        DIRECTION, SPEED, CLOCK, SESSION, HITBOXES, SIDE_SHIELD, SHIELD_STATUS, SHIELD_IMAGE, STYLES, STYLE, VISUALS, WORLD, DEATHS,
+        DIRECTION, SPEED, CLOCK, SESSION, HITBOXES, SIDE_SHIELD, SHIELD_STATUS, SHIELD_IMAGE, STYLES, STYLE, STYLE_OPTIONS, STYLE_CODES, VISUALS, WORLD, DEATHS,
         COSMETICS, CAPE, SELF, HOST, PROFILES, ACCOUNTS, STREAMER, TOURNAMENT, FLASHBACK, THEMES }
 
     /** The moving part of a toggle on the glass themes. */
@@ -195,8 +196,6 @@ public class MenuScreen extends Screen {
                     () -> Config.get().zoomEnabled, v -> Config.get().zoomEnabled = v),
             new ModDef("Fullbright", Category.VIEW, Page.FULLBRIGHT, Draw.HALF_CIRCLE,
                     () -> Config.get().fullbrightEnabled, v -> Config.get().fullbrightEnabled = v),
-            new ModDef("Dark Mode", Category.VIEW, Page.DARK_MODE, Draw.MOON,
-                    () -> Config.get().darkModeEnabled, v -> Config.get().darkModeEnabled = v),
             new ModDef("Reach Display", Category.HUD, Page.REACH, Draw.RULER,
                     () -> Config.get().reachEnabled, v -> Config.get().reachEnabled = v),
             new ModDef("Scoreboard", Category.HUD, Page.SCOREBOARD, Draw.LIST,
@@ -337,8 +336,9 @@ public class MenuScreen extends Screen {
     private final List<ModCard> shown = new ArrayList<>();
     private final List<Tile> tiles = new ArrayList<>();
     private final List<Note> notes = new ArrayList<>();
-    private final StyleLibrary styles = new StyleLibrary();
+    private StyleLibrary styles = new StyleLibrary();
     private int stylesVersion;
+    private int codesVersion = AwerialCodes.version();
     private final List<SkyTile> skies = new ArrayList<>();
     private int skiesVersion;
     private final List<WearTile> wear = new ArrayList<>();
@@ -398,6 +398,10 @@ public class MenuScreen extends Screen {
             Options.flashback(l);
         } else if (p == Page.SELF) {
             Options.self(l, c, d);
+        } else if (p == Page.STYLE_OPTIONS) {
+            Options.styleOptions(l, c);
+        } else if (p == Page.STYLE_CODES) {
+            Options.styleCodes(l);
         } else if (p == Page.HOST) {
             Options.host(l, c);
         } else if (p == Page.THEMES) {
@@ -547,9 +551,6 @@ public class MenuScreen extends Screen {
             l.add(Entry.toggle("General", "Enabled", "Enable Fullbright",
                     () -> c.fullbrightEnabled, v -> c.fullbrightEnabled = v));
             l.add(Entry.stepper("General", "Level", () -> c.fullbrightLevel, v -> c.fullbrightLevel = v, 1, 15, 1));
-        } else if (p == Page.DARK_MODE) {
-            l.add(Entry.toggle("General", "Enabled", "Dark menus and inventories, by nebulr",
-                    () -> c.darkModeEnabled, v -> c.darkModeEnabled = v));
         } else if (p == Page.REACH) {
             l.add(Entry.toggle("General", "Enabled", "Distance of the last entity you attacked",
                     () -> c.reachEnabled, v -> c.reachEnabled = v));
@@ -1016,7 +1017,7 @@ public class MenuScreen extends Screen {
         int y = switch (page) {
             case THEMES -> startY + THEMES_H;
             case VISUALS -> layoutSkies(q, startY + HEAD_H + TABS_H);
-            case WORLD, DEATHS, SHIELD_IMAGE -> startY + HEAD_H + TABS_H;
+            case WORLD, DEATHS, SHIELD_IMAGE, STYLE_OPTIONS, STYLE_CODES -> startY + HEAD_H + TABS_H;
             case COSMETICS, CAPE -> layoutWear(q, startY + HEAD_H + TABS_H);
             case SELF -> startY + HEAD_H + TABS_H + (showsSelf(q) ? SELF_H + GRID_GAP : 0);
             case ACCOUNTS -> layoutPeople(q, startY + HEAD_H);
@@ -1111,8 +1112,15 @@ public class MenuScreen extends Screen {
     private static final List<Tab> VISUAL_TABS = List.of(new Tab("Sky", Page.VISUALS), new Tab("Weather, time and light", Page.WORLD), new Tab("Death animations", Page.DEATHS));
     private static final List<Tab> WEAR_TABS = List.of(new Tab("Weapons", Page.COSMETICS), new Tab("Cape", Page.CAPE), new Tab("Shield", Page.SHIELD_IMAGE), new Tab("You", Page.SELF));
 
+    private static final List<Tab> STYLE_TABS = List.of(new Tab("Textures", Page.STYLES), new Tab("Sizes and animations", Page.STYLE_OPTIONS), new Tab("Codes", Page.STYLE_CODES));
+
     private List<Tab> tabs() {
-        return isVisualsPage() ? VISUAL_TABS : isWearPage() ? WEAR_TABS : List.of();
+        return isStyleTab() ? STYLE_TABS : isVisualsPage() ? VISUAL_TABS : isWearPage() ? WEAR_TABS : List.of();
+    }
+
+    /** The pages of the Styles tab next to each other; STYLE is behind the first one. */
+    private boolean isStyleTab() {
+        return page == Page.STYLES || page == Page.STYLE_OPTIONS || page == Page.STYLE_CODES;
     }
 
     private boolean isWearPage() {
@@ -1220,6 +1228,10 @@ public class MenuScreen extends Screen {
         return bodyY - scroll + 20 + i / 3 * (104 + 12);
     }
 
+    private boolean hasApply() {
+        return isStylesPage() || page == Page.STYLE_OPTIONS;
+    }
+
     private boolean isStylesPage() {
         return page == Page.STYLES || page == Page.STYLE;
     }
@@ -1228,16 +1240,27 @@ public class MenuScreen extends Screen {
         int top = bodyY - scroll;
         int y = top + HEAD_H;
         if (page == Page.STYLES) {
-            List<Tile> l = new ArrayList<>();
-            for (StyleCategory c : StyleCategory.values()) {
-                l.add(new Tile(c, null, c.label, "", 0, 0));
+            y = tileRows(categories(StyleCategory.values()), q, y + TABS_H);
+            List<StyleCategory> items = styles.items();
+            if (items == null) {
+                notes.add(new Note("Looking for more items in your resource packs...", y + 2));
+                y += 14;
+            } else {
+                int end = tileRows(categories(items), q, y + 20);
+                if (end > y + 20) {
+                    heads.add(new SectionHead("More items from your packs", y));
+                    y = end;
+                }
             }
-            y = tileRows(l, q, y);
         } else {
             StyleCategory c = styleCategory;
             y = tileRows(tilesOf(c, List.of(Styles.NONE)), q, y);
             y = styleSection("Bauloo Styles", c, Styles.bundled(c), q, y);
-            y = styleSection("Colors", c, Styles.colors(c), q, y);
+            List<Styles.Style> colors = new ArrayList<>(Styles.colors(c));
+            if (!colors.isEmpty()) {
+                colors.add(new Styles.Style(ownColor(c), "Your own color", "Click to choose it"));
+            }
+            y = styleSection("Colors", c, colors, q, y);
             List<Styles.Style> own = styles.packs(c);
             if (own != null && !own.isEmpty()) {
                 y = styleSection("From your resource packs", c, own, q, y);
@@ -1250,8 +1273,18 @@ public class MenuScreen extends Screen {
         contentH = y - top;
     }
 
+    private static List<Tile> categories(java.util.Collection<StyleCategory> l) {
+        return l.stream().map(c -> new Tile(c, null, c.label, "", 0, 0)).toList();
+    }
+
     private static List<Tile> tilesOf(StyleCategory c, List<Styles.Style> styles) {
         return styles.stream().map(s -> new Tile(c, s.id(), s.name(), s.from(), 0, 0)).toList();
+    }
+
+    /** The color:#rrggbb that was chosen, or one to begin with. */
+    private static String ownColor(StyleCategory c) {
+        String s = Styles.chosen(c);
+        return s.startsWith("color:#") ? s : "color:#9d7bff";
     }
 
     private int styleSection(String title, StyleCategory c, List<Styles.Style> list, String q, int y) {
@@ -1456,7 +1489,7 @@ public class MenuScreen extends Screen {
     // ------------------------------------------------------------------ setup
 
     private boolean isSettingsPage() {
-        return page != Page.MODS && page != Page.THEMES && page != Page.STYLES && !isWearPage() && page != Page.ACCOUNTS && !isVisualsPage();
+        return page != Page.MODS && page != Page.THEMES && !isStyleTab() && !isWearPage() && page != Page.ACCOUNTS && !isVisualsPage();
     }
 
     /** A line of the sidebar. Edit HUD comes after these. */
@@ -1468,12 +1501,12 @@ public class MenuScreen extends Screen {
             new SideItem("Themes", Draw.HALF_CIRCLE, Page.THEMES), new SideItem("Accounts", Draw.PERSON, Page.ACCOUNTS));
 
     private boolean hasReset() {
-        return page != Page.MODS && page != Page.ACCOUNTS && page != Page.FLASHBACK && page != Page.PROFILES;
+        return page != Page.MODS && page != Page.ACCOUNTS && page != Page.FLASHBACK && page != Page.PROFILES && page != Page.STYLE_CODES;
     }
 
     private int sideNow() {
         return switch (page) {
-            case STYLES, STYLE -> 1;
+            case STYLES, STYLE, STYLE_OPTIONS, STYLE_CODES -> 1;
             case VISUALS, WORLD, DEATHS -> 2;
             case COSMETICS, CAPE, SHIELD_IMAGE, SELF -> 3;
             case THEMES -> 4;
@@ -1483,7 +1516,21 @@ public class MenuScreen extends Screen {
     }
 
     private int itemY(int index) {
-        return sy + 48 + index * (ITEM_H + ITEM_GAP);
+        return sy + 48 + index * itemStep();
+    }
+
+    /** Closer together in a small window: the pages, Edit HUD and Dark Mode have to fit. */
+    private int itemStep() {
+        return Math.min(ITEM_H + ITEM_GAP, (sh - 48 - 4) / (SIDE.size() + 2));
+    }
+
+    private int itemH() {
+        return Math.min(ITEM_H, itemStep());
+    }
+
+    /** Dark Mode is no page: a switch at the bottom, where everybody sees it. */
+    private int darkY() {
+        return Math.max(itemY(SIDE.size() + 1), sy + sh - 8 - itemH());
     }
 
     @Override
@@ -1511,7 +1558,7 @@ public class MenuScreen extends Screen {
         resetW = Draw.width(this.font, SmallCaps.display("Reset")) + 20; // measured with the font it is drawn in
         applyW = Draw.width(this.font, SmallCaps.display("Apply")) + 20;
         searchW = Math.min(SEARCH_W, bodyW + 6);
-        if (isStylesPage()) { // back, apply and reset have to fit in front of it
+        if (hasApply()) { // back, apply and reset have to fit in front of it
             searchW = Math.max(50, Math.min(searchW, bodyW + 6 - BACK_W - applyW - resetW - RESET_GAP * 3));
         }
         if (page == Page.MODS) { // the profile is in front of it
@@ -1529,10 +1576,14 @@ public class MenuScreen extends Screen {
         // sidebar items
         for (int i = 0; i < SIDE.size(); i++) {
             Page p = SIDE.get(i).page();
-            hot(sx + SIDEBAR_PAD, itemY(i), sw - SIDEBAR_PAD * 2, ITEM_H, () -> go(p));
+            hot(sx + SIDEBAR_PAD, itemY(i), sw - SIDEBAR_PAD * 2, itemH(), () -> go(p));
         }
-        hot(sx + SIDEBAR_PAD, itemY(SIDE.size()), sw - SIDEBAR_PAD * 2, ITEM_H,
+        hot(sx + SIDEBAR_PAD, itemY(SIDE.size()), sw - SIDEBAR_PAD * 2, itemH(),
                 () -> Minecraft.getInstance().setScreen(new HudEditScreen()));
+        hot(sx + SIDEBAR_PAD, darkY(), sw - SIDEBAR_PAD * 2, itemH(), () -> {
+            Config.get().darkModeEnabled = !Config.get().darkModeEnabled;
+            Config.save();
+        });
 
         // back arrow (settings pages only): returns to the mod grid
         if (isSettingsPage()) {
@@ -1547,7 +1598,7 @@ public class MenuScreen extends Screen {
         if (hasReset()) {
             hot(resetX, searchY, resetW, SEARCH_H, this::resetPage);
         }
-        if (isStylesPage()) {
+        if (hasApply()) {
             hot(applyX, searchY, applyW, SEARCH_H, Styles::apply);
         }
 
@@ -1648,6 +1699,9 @@ public class MenuScreen extends Screen {
                     if (t.style() == null) {
                         styleCategory = t.category();
                         go(Page.STYLE);
+                    } else if (t.style().startsWith("color:#")) {
+                        minecraft.setScreen(new ColorScreen(this, t.category().label + " color", () -> 0xFF000000 | Integer.parseInt(ownColor(t.category()).substring(7), 16),
+                                v -> Config.get().styles.put(t.category().id(), String.format(Locale.ROOT, "color:#%06x", Colors.argb(v) & 0xFFFFFF)), 0xFF9D7BFF, false));
                     } else {
                         Styles.choose(t.category(), t.style());
                     }
@@ -1969,7 +2023,7 @@ public class MenuScreen extends Screen {
     public int[] spot(String kind, String name, int part) {
         for (int tries = 0; tries < 60; tries++) {
             int[] at = find(kind, name, part);
-            if (at == null || kind.equals("line") || kind.equals("pill") || at[1] >= bodyY + 8 && at[1] <= bodyY + bodyH - 8) {
+            if (at == null || kind.equals("line") || kind.equals("dark") || kind.equals("pill") || at[1] >= bodyY + 8 && at[1] <= bodyY + bodyH - 8) {
                 return at;
             }
             mouseScrolled(bodyX + 5, bodyY + 5, 0, at[1] < bodyY + 8 ? 1 : -1);
@@ -1986,6 +2040,9 @@ public class MenuScreen extends Screen {
             }
             case "chip" -> {
                 return new int[] {chipX(part) + 6, bodyY - scroll + 9};
+            }
+            case "dark" -> {
+                return new int[] {sx + SIDEBAR_PAD + 20, darkY() + itemH() / 2};
             }
             case "line" -> {
                 return list == null ? null : new int[] {listX + 20, listY + 4 + part * LINE_H - listScroll + LINE_H / 2};
@@ -2165,13 +2222,11 @@ public class MenuScreen extends Screen {
             Config.resetModule("shieldImage");
         } else if (page == Page.SHIELD_STATUS) {
             Config.resetModule("shieldStatus");
-        } else if (page == Page.DARK_MODE) {
-            Config.get().darkModeEnabled = new Config().darkModeEnabled;
-            Config.save();
         } else if (page == Page.STYLES) {
-            for (StyleCategory c : StyleCategory.values()) {
-                Styles.choose(c, "");
-            }
+            Config.get().styles.clear();
+            Config.save();
+        } else if (page == Page.STYLE_OPTIONS) {
+            Config.resetModule("texture");
         } else if (page == Page.STYLE) {
             Styles.choose(styleCategory, "");
         } else if (page == Page.VISUALS) {
@@ -2365,7 +2420,7 @@ public class MenuScreen extends Screen {
         if (t.glass()) { // one drop of glass that flows to the page
             float y = spring(t, "sidebar", itemY(now));
             float stretch = Math.min(5f, Math.abs(springs.get("sidebar")[1]) * 0.012f);
-            Glass.draw(g, sx + SIDEBAR_PAD + stretch * 0.4f, y - stretch, sw - SIDEBAR_PAD * 2 - stretch * 0.8f, ITEM_H + stretch * 2,
+            Glass.draw(g, sx + SIDEBAR_PAD + stretch * 0.4f, y - stretch, sw - SIDEBAR_PAD * 2 - stretch * 0.8f, itemH() + stretch * 2,
                     7, t.glassLook().control(), Draw.alpha);
         }
 
@@ -2379,6 +2434,19 @@ public class MenuScreen extends Screen {
             sideItem(g, t, mx, my, itemY(i), SIDE.get(i).name(), SIDE.get(i).icon(), now == i);
         }
         sideItem(g, t, mx, my, itemY(SIDE.size()), "Edit HUD", Draw.MOVE, false);
+
+        boolean dark = Config.get().darkModeEnabled;
+        int x = sx + SIDEBAR_PAD;
+        int w = sw - SIDEBAR_PAD * 2;
+        if (Draw.in(mx, my, x, darkY(), w, itemH())) {
+            Draw.roundRect(g, x, darkY(), w, itemH(), 6, t.itemHover());
+        }
+        int tx = x + w - 19;
+        int ty = darkY() + (itemH() - 9) / 2;
+        Draw.icon(g, x + 8, darkY() + (itemH() - 10) / 2, t.text(), Draw.MOON);
+        textFit(g, "Dark Mode", x + 22, darkY() + (itemH() - 8) / 2, t.text(), w - 22 - 20);
+        Draw.roundRect(g, tx, ty, 18, 9, 4, dark ? t.accent() : t.toggleOff());
+        Draw.roundRect(g, dark ? tx + 9 : tx + 1, ty + 1, 8, 7, 3, t.knob());
     }
 
     private void sideItem(GuiGraphics g, Theme t, int mx, int my, int y, String label,
@@ -2387,14 +2455,14 @@ public class MenuScreen extends Screen {
         int w = sw - SIDEBAR_PAD * 2;
         if (selected) {
             if (!t.glass()) {
-                Draw.roundRect(g, x, y, w, ITEM_H, 6, t.itemSelected());
+                Draw.roundRect(g, x, y, w, itemH(), 6, t.itemSelected());
             }
-        } else if (Draw.in(mx, my, x, y, w, ITEM_H)) {
-            Draw.roundRect(g, x, y, w, ITEM_H, 6, t.itemHover());
+        } else if (Draw.in(mx, my, x, y, w, itemH())) {
+            Draw.roundRect(g, x, y, w, itemH(), 6, t.itemHover());
         }
         int color = selected ? t.itemSelectedText() : t.text();
-        Draw.icon(g, x + 8, y + 5, color, icon);
-        textFit(g, label, x + 8 + 11 + 7, y + 6, color, w - (8 + 11 + 7) - 6);
+        Draw.icon(g, x + 8, y + (itemH() - 10) / 2, color, icon);
+        textFit(g, label, x + 8 + 11 + 7, y + (itemH() - 8) / 2, color, w - (8 + 11 + 7) - 6);
     }
 
     private void drawTopRight(GuiGraphics g, Theme t, int mx, int my) {
@@ -2418,7 +2486,7 @@ public class MenuScreen extends Screen {
         }
 
         // apply pill, only while there is something to apply
-        if (isStylesPage() && Styles.pending()) {
+        if (hasApply() && Styles.pending()) {
             Draw.roundRect(g, applyX, searchY, applyW, SEARCH_H, SEARCH_H / 2, t.accent());
             if (Draw.in(mx, my, applyX, searchY, applyW, SEARCH_H)) {
                 Draw.roundRect(g, applyX, searchY, applyW, SEARCH_H, SEARCH_H / 2, 0x20FFFFFF);
@@ -2484,6 +2552,7 @@ public class MenuScreen extends Screen {
                     : all ? "Another look for each thing: ready-made, recolored or out of your own packs."
                     : "Choose one. It lies on top of your resource packs.", bodyX, hy + 21, t.muted(), bodyW);
         }
+        drawTabs(g, t, mx, my);
         for (SectionHead h : heads) {
             if (visible(h.y(), 20)) {
                 scaledText(g, Component.literal(SmallCaps.display(h.title())).withStyle(ChatFormatting.BOLD), bodyX, h.y(), 1.25f, t.text());
@@ -2836,7 +2905,8 @@ public class MenuScreen extends Screen {
             case FLASHBACK -> { title = "Flashback"; desc = "Record what you play, and watch it again from any side."; }
             case WORLD -> { title = "Visuals"; desc = "Weather, time and light of your own screen. The server does not know."; }
             case DEATHS -> { title = "Visuals"; desc = "What you see when somebody dies."; }
-            case DARK_MODE -> { title = "Dark Mode"; desc = "Default Dark Mode textures, no reload needed."; }
+            case STYLE_OPTIONS -> { title = "Styles"; desc = Styles.pending() ? "Your choice loads with Apply, or when you close the menu." : "Sizes and movement of what you hold and see."; }
+            case STYLE_CODES -> { title = "Styles"; desc = "The textures and options of somebody else, at once."; }
             default -> { title = "CPS"; desc = "Show how many times per second you click."; }
         }
         int hy = bodyY - scroll;
@@ -3181,6 +3251,10 @@ public class MenuScreen extends Screen {
             entriesPage = null; // other buttons
             requestRebuild();
         }
+        if (codesVersion != AwerialCodes.version()) {
+            codesVersion = AwerialCodes.version();
+            styles.lookAgain();
+        }
         if (stylesVersion != styles.version()) {
             stylesVersion = styles.version();
             requestRebuild();
@@ -3281,6 +3355,7 @@ public class MenuScreen extends Screen {
             Config.save();
         }
         styles.close();
+        styles = new StyleLibrary(); // for the way back from another screen
         Cosmetics.forgetOwn();
         PackSkies.forgetFound(); // the folder may change until the next time
         super.removed();

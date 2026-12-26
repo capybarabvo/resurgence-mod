@@ -10,9 +10,11 @@ import com.resurgence.client.modules.ReplayLink;
 import com.resurgence.client.modules.ShieldImage;
 import com.resurgence.client.modules.StreamerMode;
 import com.resurgence.client.modules.TournamentMode;
+import com.resurgence.client.modules.Tweaks;
 import com.resurgence.client.media.FilePicker;
 import com.resurgence.client.media.MediaSource;
 import com.resurgence.client.sky.SkyPreset;
+import com.resurgence.client.styles.AwerialCodes;
 import com.resurgence.client.ui.MenuScreen.Entry;
 import com.resurgence.client.world.DeathEffects;
 import com.resurgence.client.world.LocalWorld;
@@ -29,10 +31,38 @@ import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 import java.util.stream.Stream;
 
-/** The options of the pages Streamer Mode, Tournament Mode, World, Death animations, Cosmetics, Accounts and of the main screen. */
+/** The options of the pages Streamer Mode, Tournament Mode, World, Death animations, Cosmetics, Styles, Accounts and of the main screen. */
 final class Options {
     private Options() {}
 
+
+    static void styleOptions(List<Entry> l, Config c) {
+        String s = "Size in your hand";
+        l.add(Entry.cycle(s, "Totem", "Less of your screen behind it", Tweaks.TOTEM_SIZES, () -> c.textureTotemSize, v -> c.textureTotemSize = v));
+        l.add(Entry.toggle(s, "Small golden apples", "The enchanted ones too", () -> c.textureSmallGapples, v -> c.textureSmallGapples = v));
+        l.add(Entry.toggle(s, "Small ender pearls", "", () -> c.textureSmallPearls, v -> c.textureSmallPearls = v));
+        l.add(Entry.toggle(s, "Small shield", "Smaller and lower", () -> c.textureSmallShield, v -> c.textureSmallShield = v));
+        l.add(Entry.toggle(s, "Side Shield", "On its side; more about it under Mods", () -> c.sideShieldEnabled, v -> c.sideShieldEnabled = v));
+        s = "Animations";
+        l.add(Entry.cycle(s, "Totem animation", "When a totem saves you: fast takes half the time", Tweaks.TOTEM_POPS, () -> c.textureTotemPop, v -> c.textureTotemPop = v));
+        l.add(Entry.toggle(s, "Low fire", "The fire on your screen; more about it under Mods", () -> c.lowFireEnabled, v -> c.lowFireEnabled = v));
+        l.add(Entry.toggle(s, "Still fire", "The flames do not move", () -> c.textureStillFire, v -> c.textureStillFire = v));
+        l.add(Entry.toggle(s, "Still ender pearls", "For packs with moving ones", () -> c.textureStillPearls, v -> c.textureStillPearls = v));
+        l.add(Entry.toggle(s, "No enchant glint", "Nothing shines", () -> c.textureNoGlint, v -> c.textureNoGlint = v));
+        l.add(Entry.toggle(s, "No explosion clouds", "See through crystals and anchors that explode", () -> c.textureNoExplosions, v -> c.textureNoExplosions = v));
+        s = "Crosshair of the game";
+        l.add(Entry.cycle(s, "Size", "In pixels of your screen. The Crosshair mod has its own", new String[] {"Normal", "1", "2", "3", "4"},
+                () -> c.textureCrosshairSize, v -> c.textureCrosshairSize = v));
+        l.add(Entry.toggle(s, "Invert the background", "Also for a crosshair with a style, which loses its colors", () -> c.textureCrosshairInvert, v -> c.textureCrosshairInvert = v));
+    }
+
+    static void styleCodes(List<Entry> l) {
+        String s = "A code from Awerial's Pack Editor";
+        l.add(Entry.action(s, "Somebody's look", AwerialCodes::status, "Paste", () -> AwerialCodes.use(Minecraft.getInstance().keyboardHandler.getClipboard())));
+        l.add(Entry.action(s, "Go back", () -> AwerialCodes.canGoBack() ? "As it was before the last code" : "Nothing to go back to", "Go back", AwerialCodes::goBack));
+        AwerialCodes.READY_MADE.forEach((name, code) -> l.add(Entry.action("Ready-made by Awerial", name, () -> "Replaces your styles and their options", "Use",
+                () -> AwerialCodes.use(code))));
+    }
 
     static void streamer(List<Entry> l, Config c) {
         String s = "General";

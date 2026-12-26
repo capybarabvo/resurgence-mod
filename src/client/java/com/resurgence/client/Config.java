@@ -15,6 +15,7 @@ import com.resurgence.client.modules.MotionBlur;
 import com.resurgence.client.modules.Session;
 import com.resurgence.client.modules.ShieldImage;
 import com.resurgence.client.modules.ShieldStatus;
+import com.resurgence.client.modules.Tweaks;
 import com.resurgence.client.zoom.TransitionType;
 import com.resurgence.client.zoom.ZoomOptions;
 import net.fabricmc.loader.api.FabricLoader;
@@ -675,6 +676,25 @@ public final class Config {
 
     /** Styles tab: StyleCategory.id() -> Styles.Style.id(); what is not in here looks as always. */
     public Map<String, String> styles = new TreeMap<>();
+    /** What was there before a code of Awerial's Pack Editor, or null. */
+    public JsonObject stylesBefore;
+
+    // Styles tab, sizes and animations
+    /** Index into Tweaks.TOTEM_SIZES. */
+    public int textureTotemSize = 0;
+    /** Index into Tweaks.TOTEM_POPS. */
+    public int textureTotemPop = 0;
+    public boolean textureSmallGapples = false;
+    public boolean textureSmallPearls = false;
+    public boolean textureSmallShield = false;
+    public boolean textureStillFire = false;
+    public boolean textureStillPearls = false;
+    public boolean textureNoGlint = false;
+    public boolean textureNoExplosions = false;
+    /** Pixels of the screen for one of the crosshair; 0 = like the rest of the HUD. */
+    public int textureCrosshairSize = 0;
+    /** A crosshair with a style is mixed with what is behind it, as the normal one is. */
+    public boolean textureCrosshairInvert = false;
 
     // Auto GG module
     public boolean autoGgEnabled = false;
@@ -682,7 +702,7 @@ public final class Config {
     public int autoGgDelay = 1;
     public String[] autoGgTriggers = {"winner", "game over", "victory", "you won", "has won the game", "1st killer"};
 
-    // Dark Mode module (Visual)
+    // Dark Mode, in the sidebar of the menu
     public boolean darkModeEnabled = false;
 
     // Chat Timestamps module
@@ -830,14 +850,14 @@ public final class Config {
     }
 
     /** The settings whose names are wanted. */
-    static JsonObject part(Predicate<String> wanted) {
+    public static JsonObject part(Predicate<String> wanted) {
         JsonObject o = GSON.toJsonTree(instance).getAsJsonObject();
         o.keySet().removeIf(k -> !wanted.test(k));
         return o;
     }
 
     /** Takes over the wanted settings; those that are missing stay as they are. The object stays the same one. */
-    static void apply(JsonObject part, Predicate<String> wanted) {
+    public static void apply(JsonObject part, Predicate<String> wanted) {
         Config old = instance;
         try {
             JsonObject all = GSON.toJsonTree(old).getAsJsonObject();
@@ -1033,6 +1053,9 @@ public final class Config {
             instance.styles = new TreeMap<>();
         }
         instance.styles.values().removeIf(v -> v == null || v.isEmpty());
+        instance.textureTotemSize = range(instance.textureTotemSize, 0, Tweaks.TOTEM_SIZES.length - 1);
+        instance.textureTotemPop = range(instance.textureTotemPop, 0, Tweaks.TOTEM_POPS.length - 1);
+        instance.textureCrosshairSize = range(instance.textureCrosshairSize, 0, 4);
         if (instance.hudScales == null) {
             instance.hudScales = new TreeMap<>();
         }

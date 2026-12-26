@@ -17,9 +17,10 @@ import net.minecraft.client.renderer.fog.environment.LavaFogEnvironment;
 import net.minecraft.client.renderer.fog.environment.PowderedSnowFogEnvironment;
 import net.minecraft.client.renderer.fog.environment.WaterFogEnvironment;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ShieldItem;
 
-/** What the small visual modules do: Fullbright, Fog, Low Shield, Item Scaling. */
+/** What the small visual modules do: Fullbright, Fog, Low Shield, Item Scaling, and the sizes of the Styles tab. */
 public final class Tweaks {
     private Tweaks() {}
 
@@ -61,11 +62,33 @@ public final class Tweaks {
         return true;
     }
 
-    /** Low Shield and Item Scaling: moves / shrinks an item held in first person. */
+    public static final String[] TOTEM_SIZES = {"Normal", "Small", "Very small"};
+    public static final String[] TOTEM_POPS = {"Normal", "Fast", "Off"};
+    /** The sizes of Awerial's Pack Editor (MIT License): 0.4 and 0.25 instead of the 0.68 of the game. */
+    private static final float SMALL = 0.4f / 0.68f;
+    private static final float VERY_SMALL = 0.25f / 0.68f;
+
+    private static float styleSize(Config c, ItemStack stack) {
+        if (stack.is(Items.TOTEM_OF_UNDYING)) {
+            return c.textureTotemSize == 0 ? 1f : c.textureTotemSize == 1 ? SMALL : VERY_SMALL;
+        }
+        return c.textureSmallGapples && (stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE))
+                || c.textureSmallPearls && stack.is(Items.ENDER_PEARL) ? SMALL : 1f;
+    }
+
+    /** Low Shield, Item Scaling and the sizes of the Styles tab: moves / shrinks an item held in first person. */
     public static void transformHeldItem(ItemStack stack, PoseStack pose) {
         Config c = Config.get();
         if (c.lowShieldEnabled && stack.getItem() instanceof ShieldItem) {
             pose.translate(0f, c.lowShieldOffset / 100f, 0f);
+        }
+        if (c.textureSmallShield && stack.getItem() instanceof ShieldItem) { // where Awerial's small shield is
+            pose.translate(-2.5f / 16f, -3.6f / 16f, -2f / 16f);
+            pose.scale(0.8f, 0.8f, 0.8f);
+        }
+        float size = styleSize(c, stack);
+        if (size != 1f) {
+            pose.scale(size, size, size);
         }
         if (c.itemScaleEnabled) {
             int percent = c.itemScale(stack.getItem().getDescriptionId());

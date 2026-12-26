@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.resurgence.ResurgenceClient;
+import com.resurgence.client.Config;
 import com.resurgence.client.styles.Styles.Style;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -18,8 +19,10 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -51,6 +54,8 @@ public final class StyleLibrary {
     private final Map<String, Identifier> previews = new HashMap<>(); // null while it is being painted
     private final Map<StyleCategory, List<Style>> packs = new HashMap<>();
     private final ConcurrentLinkedQueue<Painted> painted = new ConcurrentLinkedQueue<>();
+    private List<StyleCategory> items;
+    private boolean looking;
     private volatile boolean closed;
     private int version;
 
@@ -68,6 +73,43 @@ public final class StyleLibrary {
             SEARCH.execute(() -> search(c, all));
         }
         return packs.get(c);
+    }
+
+    /** The other items that one of your packs changes, or that have a style; null while they are being looked for. */
+    public List<StyleCategory> items() {
+        if (!looking) {
+            looking = true;
+            List<Pack> all = Minecraft.getInstance().getResourcePackRepository().getAvailablePacks().stream()
+                    .filter(p -> p.getPackSource() == PackSource.DEFAULT).toList();
+            Set<String> chosen = Set.copyOf(Config.get().styles.keySet());
+            SEARCH.execute(() -> {
+                Set<StyleCategory> found = new HashSet<>();
+                StyleCategory.items().stream().filter(c -> chosen.contains(c.id())).forEach(found::add);
+                for (Pack pack : all) {
+                    if (closed) {
+                        return;
+                    }
+                    try (PackResources open = pack.open()) {
+                        StyleCategory.items().stream().filter(c -> !found.contains(c) && Styles.hasFiles(c, open)).forEach(found::add);
+                    } catch (RuntimeException e) {
+                        ResurgenceClient.LOGGER.warn("Could not look into the resource pack {}", pack.getId(), e);
+                    }
+                }
+                List<StyleCategory> sorted = found.stream().sorted(Comparator.comparing((StyleCategory c) -> c.label)).toList();
+                Minecraft.getInstance().execute(() -> {
+                    items = sorted;
+                    version++;
+                });
+            });
+        }
+        return items;
+    }
+
+    /** There may be another pack now. */
+    public void lookAgain() {
+        packs.values().removeIf(java.util.Objects::nonNull);
+        looking = false;
+        version++;
     }
 
     private void search(StyleCategory c, List<Pack> all) {

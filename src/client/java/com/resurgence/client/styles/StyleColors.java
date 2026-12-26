@@ -38,6 +38,20 @@ final class StyleColors {
         ALL.put("inverted", new Color("Inverted", p -> p ^ 0xFFFFFF));
     }
 
+    /** A ready-made one, #rrggbb for one of your own, or null. */
+    static Color get(String id) {
+        return id.matches("#[0-9a-f]{6}") ? new Color("Your color", own(Integer.parseInt(id.substring(1), 16))) : ALL.get(id);
+    }
+
+    /** Awerial's: pale parts stay paler than the others, and a dark color makes it darker. */
+    private static IntUnaryOperator own(int rgb) {
+        float[] to = hsv(rgb);
+        return p -> {
+            float[] c = hsv(p);
+            return rgb(p, to[0], to[1] * (0.35f + 0.65f * c[1]), Math.min(1f, c[2] * (to[2] >= 0.5f ? 0.55f + 0.45f * to[2] : 0.1f + 1.35f * to[2])));
+        };
+    }
+
     private static IntUnaryOperator tint(float hue, float saturation, float brightness) {
         return p -> {
             float[] c = hsv(p);
